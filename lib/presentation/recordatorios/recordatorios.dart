@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import 'detalle_soat.dart';
-import 'soat.dart';
+import '../documentos/detalle_soat.dart';
+import '../../data/models/soat.dart';
 
 class RecordatoriosPage extends StatefulWidget {
   const RecordatoriosPage({super.key});

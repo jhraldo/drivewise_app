@@ -1,18 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
-import '../domain/entities/documento.dart';
+import '../../domain/entities/documento.dart';
 
-import '../data/firestore/firestore_documento_repository.dart';
-
-import '../data/sqlite/sqlite_documento_repository.dart';
-
-import '../data/repositories/documento_repository_coordinador.dart';
-
-import '../services/documento_archivo_service.dart';
+import '../../data/firestore/firestore_documento_repository.dart';
+import '../../data/sqlite/sqlite_documento_repository.dart';
+import '../../data/repositories/documento_repository_coordinador.dart';
+import '../../data/services/documento_archivo_service.dart';
 
 class DocumentosPage extends StatefulWidget {
 

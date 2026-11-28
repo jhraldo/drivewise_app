@@ -1,22 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'presentation/documentos_page.dart';
 
-import 'mantenimiento.dart';
+import '../documentos/documentos_page.dart';
+import '../mantenimiento/mantenimiento.dart';
 
-import 'data/repositories/catalogo_repository.dart';
-import 'data/repositories/llamados_repository.dart';
-import 'data/services/nhtsa_service.dart';
-import 'ui/catalogo/view_models/catalogo_view_model.dart';
-import 'ui/catalogo/widgets/seleccionar_modelo_pantalla.dart';
-import 'ui/llamados/view_models/llamados_view_model.dart';
-import 'ui/llamados/widgets/llamados_pantalla.dart';
-import 'ui/vehiculo/widgets/imagen_vehiculo_tarjeta.dart';
+import '../../data/repositories/catalogo_repository.dart';
+import '../../data/repositories/llamados_repository.dart';
+import '../../data/services/nhtsa_service.dart';
 
-// ============================================================
-// MODELO DEL VEHICULO
-// ============================================================
+import '../catalogo/view_models/catalogo_view_model.dart';
+import '../catalogo/widgets/seleccionar_modelo_pantalla.dart';
+import '../llamados/view_models/llamados_view_model.dart';
+import '../llamados/widgets/llamados_pantalla.dart';
+import 'widgets/imagen_vehiculo_tarjeta.dart';
+
+import '../../data/sqlite/sqlite_vehiculo_repository.dart';
 
 class Vehiculo {
   final String id;
@@ -48,22 +49,40 @@ class Vehiculo {
   });
 
   // Convertir el objeto Vehiculo en un mapa para Firestore.
-  Map<String, dynamic> toMap() {
-    return {
-      'tipo': tipo,
-      'marca': marca,
-      'modelo': modelo,
-      'anio': anio,
-      'placa': placa,
-      'color': color,
-      'kilometraje': kilometraje,
-      'cilindraje': cilindraje,
-      'combustible': combustible,
-      'transmision': transmision,
-      'ciudad': ciudad,
-      'fechaRegistro': FieldValue.serverTimestamp(),
-    };
-  }
+Map<String, dynamic> toMap() {
+  return {
+    'tipo': tipo,
+    'marca': marca,
+    'modelo': modelo,
+    'anio': anio,
+    'placa': placa,
+    'color': color,
+    'kilometraje': kilometraje,
+    'cilindraje': cilindraje,
+    'combustible': combustible,
+    'transmision': transmision,
+    'ciudad': ciudad,
+    'fechaRegistro': FieldValue.serverTimestamp(),
+  };
+}
+
+// Convertir el objeto Vehiculo en un mapa para SQLite.
+Map<String, dynamic> toSqliteMap() {
+  return {
+    'id': id,
+    'tipo': tipo,
+    'marca': marca,
+    'modelo': modelo,
+    'anio': anio,
+    'placa': placa,
+    'color': color,
+    'kilometraje': kilometraje,
+    'cilindraje': cilindraje,
+    'combustible': combustible,
+    'transmision': transmision,
+    'ciudad': ciudad,
+  };
+}
 
   // Crear un objeto Vehiculo a partir de los datos de Firestore.
   factory Vehiculo.fromMap(
@@ -102,6 +121,10 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  // Repositorio para persistencia local con SQLite.
+  final SqliteVehiculoRepository _vehiculoLocal =
+      SqliteVehiculoRepository();
+
   List<Vehiculo> vehiculos = [];
 
   int vehiculoSeleccionado = 0;
@@ -135,42 +158,86 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
   // ============================================================
 
   Future<void> cargarVehiculos() async {
+    if (!mounted) return;
+
+    setState(() {
+      cargando = true;
+      errorCarga = null;
+    });
+
     try {
-      setState(() {
-        cargando = true;
-        errorCarga = null;
-      });
+      // Los registros pendientes siempre tienen prioridad sobre Firestore.
+      final pendientes = await _vehiculoLocal.obtenerPendientes();
+      final idsPendientes = pendientes
+          .map((datos) => datos['id'].toString())
+          .toSet();
 
       final consulta = await _coleccionVehiculos.get();
+      final Map<String, Vehiculo> vehiculosPorId = {};
 
-      final List<Vehiculo> lista = consulta.docs.map((documento) {
-        return Vehiculo.fromMap(
+      for (final documento in consulta.docs) {
+        final vehiculo = Vehiculo.fromMap(
           documento.id,
           documento.data(),
         );
-      }).toList();
 
+        // No sobrescribir una versión local que aún no se ha sincronizado.
+        if (!idsPendientes.contains(vehiculo.id)) {
+          vehiculosPorId[vehiculo.id] = vehiculo;
+          try {
+            await _vehiculoLocal.guardarDesdeFirestore(
+              vehiculo.toSqliteMap(),
+            );
+          } catch (_) {
+            // Firestore sigue siendo suficiente para mostrar el vehículo.
+          }
+        }
+      }
+
+      // Agregar al listado los registros que siguen pendientes.
+      for (final datos in pendientes) {
+        final vehiculo = Vehiculo.fromMap(
+          datos['id'].toString(),
+          datos,
+        );
+        vehiculosPorId[vehiculo.id] = vehiculo;
+      }
+
+      final lista = vehiculosPorId.values.toList();
       if (!mounted) return;
 
       setState(() {
         vehiculos = lista;
         vehiculoSeleccionado = 0;
         cargando = false;
+        errorCarga = null;
       });
-    } on FirebaseException catch (e) {
-      if (!mounted) return;
+    } catch (error) {
+      // Sin conexión, se utiliza la copia completa de SQLite.
+      try {
+        final registrosLocales = await _vehiculoLocal.obtenerTodos();
+        final listaLocal = registrosLocales.map((datos) {
+          return Vehiculo.fromMap(datos['id'].toString(), datos);
+        }).toList();
 
-      setState(() {
-        cargando = false;
-        errorCarga = e.message ?? 'No se pudieron consultar los vehículos.';
-      });
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        cargando = false;
-        errorCarga = 'Ocurrió un error al consultar los vehículos.';
-      });
+        if (!mounted) return;
+        setState(() {
+          vehiculos = listaLocal;
+          vehiculoSeleccionado = 0;
+          cargando = false;
+          errorCarga = listaLocal.isEmpty
+              ? (error is FirebaseException
+                  ? error.message ?? 'No se pudieron consultar los vehículos.'
+                  : 'No se pudieron consultar los vehículos.')
+              : null;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          cargando = false;
+          errorCarga = 'No se pudieron recuperar los vehículos guardados.';
+        });
+      }
     }
   }
 
@@ -186,25 +253,23 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
       ),
     );
 
-    if (resultado == null) {
-      return;
-    }
+    if (resultado == null || !mounted) return;
 
-    // El formulario ya guarda el vehículo en Firestore.
-    // Aquí solamente actualizamos la información de la pantalla.
-    await cargarVehiculos();
-
-    if (!mounted) return;
-
-    final indice = vehiculos.indexWhere(
-      (vehiculo) => vehiculo.id == resultado.id,
-    );
-
-    if (indice >= 0) {
-      setState(() {
-        vehiculoSeleccionado = indice;
-      });
-    }
+    // El formulario guarda primero en SQLite. Se agrega inmediatamente
+    // a la pantalla sin depender de que Firestore ya haya sincronizado.
+    setState(() {
+      final indiceExistente = vehiculos.indexWhere(
+        (vehiculo) => vehiculo.id == resultado.id,
+      );
+      if (indiceExistente >= 0) {
+        vehiculos[indiceExistente] = resultado;
+        vehiculoSeleccionado = indiceExistente;
+      } else {
+        vehiculos.add(resultado);
+        vehiculoSeleccionado = vehiculos.length - 1;
+      }
+      errorCarga = null;
+    });
   }
 
   // ============================================================
@@ -458,8 +523,14 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) =>
-                            const MantenimientoPage(),
+                        builder: (context) => MantenimientoPage(
+  vehiculoId: vehiculo.id,
+  marca: vehiculo.marca,
+  modelo: vehiculo.modelo,
+  placa: vehiculo.placa,
+  anio: vehiculo.anio,
+  kilometraje: vehiculo.kilometraje,
+),
                       ),
                     );
                   },
@@ -590,6 +661,10 @@ class _RegistroVehiculoPageState
 
   bool guardando = false;
 
+  // Persistencia local del formulario de vehículos.
+  final SqliteVehiculoRepository _vehiculoLocal =
+      SqliteVehiculoRepository();
+
   @override
   void dispose() {
     marcaController.dispose();
@@ -698,7 +773,16 @@ class _RegistroVehiculoPageState
       return;
     }
 
+    // Generar el ID antes de guardar para utilizar el mismo identificador
+    // en SQLite y Firestore, incluso si el dispositivo está sin conexión.
+    final documento = FirebaseFirestore.instance
+        .collection('usuarios')
+        .doc(usuario.uid)
+        .collection('vehiculos')
+        .doc();
+
     final vehiculo = Vehiculo(
+      id: documento.id,
       tipo: tipo,
       marca: marcaController.text.trim(),
       modelo: modeloController.text.trim(),
@@ -717,46 +801,18 @@ class _RegistroVehiculoPageState
     });
 
     try {
-      // Guardar directamente en la colección del usuario autenticado.
-      final documento = await FirebaseFirestore.instance
-          .collection('usuarios')
-          .doc(usuario.uid)
-          .collection('vehiculos')
-          .add(vehiculo.toMap());
-
-      // Crear el objeto con el ID generado por Firestore.
-      final vehiculoGuardado = Vehiculo(
-        id: documento.id,
-        tipo: vehiculo.tipo,
-        marca: vehiculo.marca,
-        modelo: vehiculo.modelo,
-        anio: vehiculo.anio,
-        placa: vehiculo.placa,
-        color: vehiculo.color,
-        kilometraje: vehiculo.kilometraje,
-        cilindraje: vehiculo.cilindraje,
-        combustible: vehiculo.combustible,
-        transmision: vehiculo.transmision,
-        ciudad: vehiculo.ciudad,
-      );
+      // 1. Guardar primero en SQLite. El repositorio deja el registro
+      // marcado como pendiente de sincronización.
+      await _vehiculoLocal.guardar(vehiculo.toSqliteMap());
 
       if (!mounted) return;
 
-      Navigator.pop(context, vehiculoGuardado);
-    } on FirebaseException catch (e) {
-      if (!mounted) return;
+      // 2. Cerrar el formulario sin esperar conexión a Internet.
+      Navigator.pop(context, vehiculo);
 
-      setState(() {
-        guardando = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'No se pudo guardar el vehículo: ${e.message ?? e.code}',
-          ),
-        ),
-      );
+      // 3. Intentar sincronizar en segundo plano. Si falla, el vehículo
+      // permanece en SQLite como pendiente para un proceso posterior.
+      unawaited(_sincronizarVehiculo(documento, vehiculo));
     } catch (e) {
       if (!mounted) return;
 
@@ -767,10 +823,22 @@ class _RegistroVehiculoPageState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Ocurrió un error al guardar el vehículo.',
+            'No se pudo guardar el vehículo en el almacenamiento local.',
           ),
         ),
       );
+    }
+  }
+
+  Future<void> _sincronizarVehiculo(
+    DocumentReference<Map<String, dynamic>> documento,
+    Vehiculo vehiculo,
+  ) async {
+    try {
+      await documento.set(vehiculo.toMap());
+      await _vehiculoLocal.marcarComoSincronizado(vehiculo.id);
+    } catch (_) {
+      // No se elimina el registro local: seguirá pendiente de sincronización.
     }
   }
 
