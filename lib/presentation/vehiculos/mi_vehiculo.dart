@@ -17,94 +17,9 @@ import '../llamados/view_models/llamados_view_model.dart';
 import '../llamados/widgets/llamados_pantalla.dart';
 import 'widgets/imagen_vehiculo_tarjeta.dart';
 
+import '../../data/dtos/vehiculo_dto.dart';
 import '../../data/sqlite/sqlite_vehiculo_repository.dart';
-
-class Vehiculo {
-  final String id;
-  final String tipo;
-  final String marca;
-  final String modelo;
-  final int anio;
-  final String placa;
-  final String color;
-  final int kilometraje;
-  final String cilindraje;
-  final String combustible;
-  final String transmision;
-  final String ciudad;
-
-  Vehiculo({
-    this.id = '',
-    required this.tipo,
-    required this.marca,
-    required this.modelo,
-    required this.anio,
-    required this.placa,
-    required this.color,
-    required this.kilometraje,
-    required this.cilindraje,
-    required this.combustible,
-    required this.transmision,
-    required this.ciudad,
-  });
-
-  // Convertir el objeto Vehiculo en un mapa para Firestore.
-Map<String, dynamic> toMap() {
-  return {
-    'tipo': tipo,
-    'marca': marca,
-    'modelo': modelo,
-    'anio': anio,
-    'placa': placa,
-    'color': color,
-    'kilometraje': kilometraje,
-    'cilindraje': cilindraje,
-    'combustible': combustible,
-    'transmision': transmision,
-    'ciudad': ciudad,
-    'fechaRegistro': FieldValue.serverTimestamp(),
-  };
-}
-
-// Convertir el objeto Vehiculo en un mapa para SQLite.
-Map<String, dynamic> toSqliteMap() {
-  return {
-    'id': id,
-    'tipo': tipo,
-    'marca': marca,
-    'modelo': modelo,
-    'anio': anio,
-    'placa': placa,
-    'color': color,
-    'kilometraje': kilometraje,
-    'cilindraje': cilindraje,
-    'combustible': combustible,
-    'transmision': transmision,
-    'ciudad': ciudad,
-  };
-}
-
-  // Crear un objeto Vehiculo a partir de los datos de Firestore.
-  factory Vehiculo.fromMap(
-    String id,
-    Map<String, dynamic> datos,
-  ) {
-    return Vehiculo(
-      id: id,
-      tipo: datos['tipo'] ?? '',
-      marca: datos['marca'] ?? '',
-      modelo: datos['modelo'] ?? '',
-      anio: (datos['anio'] as num?)?.toInt() ?? 0,
-      placa: datos['placa'] ?? '',
-      color: datos['color'] ?? '',
-      kilometraje: (datos['kilometraje'] as num?)?.toInt() ?? 0,
-      cilindraje: datos['cilindraje'] ?? '',
-      combustible: datos['combustible'] ?? '',
-      transmision: datos['transmision'] ?? '',
-      ciudad: datos['ciudad'] ?? '',
-    );
-  }
-}
+import '../../domain/entities/vehiculo.dart';
 
 // ============================================================
 // PANTALLA PRINCIPAL: MI VEHICULO
@@ -176,17 +91,14 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
       final Map<String, Vehiculo> vehiculosPorId = {};
 
       for (final documento in consulta.docs) {
-        final vehiculo = Vehiculo.fromMap(
-          documento.id,
-          documento.data(),
-        );
+        final vehiculo = VehiculoDto.desdeFirestore(documento).aEntidad();
 
         // No sobrescribir una versión local que aún no se ha sincronizado.
         if (!idsPendientes.contains(vehiculo.id)) {
           vehiculosPorId[vehiculo.id] = vehiculo;
           try {
             await _vehiculoLocal.guardarDesdeFirestore(
-              vehiculo.toSqliteMap(),
+              VehiculoDto(vehiculo).aFila(),
             );
           } catch (_) {
             // Firestore sigue siendo suficiente para mostrar el vehículo.
@@ -196,10 +108,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
 
       // Agregar al listado los registros que siguen pendientes.
       for (final datos in pendientes) {
-        final vehiculo = Vehiculo.fromMap(
-          datos['id'].toString(),
-          datos,
-        );
+        final vehiculo = VehiculoDto.desdeFila(datos).aEntidad();
         vehiculosPorId[vehiculo.id] = vehiculo;
       }
 
@@ -217,7 +126,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
       try {
         final registrosLocales = await _vehiculoLocal.obtenerTodos();
         final listaLocal = registrosLocales.map((datos) {
-          return Vehiculo.fromMap(datos['id'].toString(), datos);
+          return VehiculoDto.desdeFila(datos).aEntidad();
         }).toList();
 
         if (!mounted) return;
@@ -803,7 +712,7 @@ class _RegistroVehiculoPageState
     try {
       // 1. Guardar primero en SQLite. El repositorio deja el registro
       // marcado como pendiente de sincronización.
-      await _vehiculoLocal.guardar(vehiculo.toSqliteMap());
+      await _vehiculoLocal.guardar(VehiculoDto(vehiculo).aFila());
 
       if (!mounted) return;
 
@@ -835,7 +744,7 @@ class _RegistroVehiculoPageState
     Vehiculo vehiculo,
   ) async {
     try {
-      await documento.set(vehiculo.toMap());
+      await documento.set(VehiculoDto(vehiculo).aFirestore());
       await _vehiculoLocal.marcarComoSincronizado(vehiculo.id);
     } catch (_) {
       // No se elimina el registro local: seguirá pendiente de sincronización.

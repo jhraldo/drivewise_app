@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../main.dart';
 
 class LoginPage extends StatefulWidget {
   final bool temaOscuro;
@@ -95,40 +94,8 @@ class _LoginPageState extends State<LoginPage> {
         );
       }
 
-      if (!mounted) return;
-
-      User? usuario = FirebaseAuth.instance.currentUser;
-
-if (usuario == null) {
-  throw Exception('No se encontró el usuario autenticado.');
-}
-
-DocumentSnapshot<Map<String, dynamic>> perfil =
-    await FirebaseFirestore.instance
-        .collection('usuarios')
-        .doc(usuario.uid)
-        .get();
-
-if (!perfil.exists) {
-  throw Exception('No se encontró el perfil del usuario.');
-}
-
-String nombreCompleto = perfil.data()?['nombre']?.toString() ?? '';
-
-String primerNombre = nombreCompleto.trim().split(' ').first;
-
-if (!mounted) return;
-
-Navigator.pushReplacement(
-  context,
-  MaterialPageRoute(
-    builder: (context) => DashboardPage(
-      temaOscuro: widget.temaOscuro,
-      onCambiarTema: widget.onCambiarTema,
-      nombreUsuario: primerNombre,
-    ),
-  ),
-);
+      // No se navega desde aquí: main.dart observa la sesión (CuentaViewModel)
+      // y muestra la pantalla de inicio en cuanto el usuario queda autenticado.
     } on FirebaseAuthException catch (e) {
       String mensaje = 'No fue posible completar la operación.';
 
