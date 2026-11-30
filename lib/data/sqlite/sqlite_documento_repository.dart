@@ -6,7 +6,7 @@ import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
 import '../../domain/entities/documento.dart';
 import '../../domain/repositories/documento_repository.dart';
-import '../datos/documento_dto.dart';
+import '../documento_dto.dart';
 
 class SqliteDocumentoRepository implements DocumentoRepository {
   SqliteDocumentoRepository(this._db);

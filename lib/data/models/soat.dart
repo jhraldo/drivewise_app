@@ -1,20 +1,14 @@
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import 'avisos.dart';
+import '../services/avisos.dart';
 
-// ============================================================
-// MODELO DEL SOAT
-// ============================================================
-//
-// Se guarda en Firestore en el documento:
-// usuarios/{uid}/documentos/soat
-
-// Días antes del vencimiento en que se empieza a mostrar la alerta.
 const int diasAvisoSoat = 30;
 
 class Soat {
+  final String? vehiculoId;
   final DateTime fechaExpedicion;
   final DateTime fechaVencimiento;
   final String aseguradora;
@@ -22,6 +16,7 @@ class Soat {
   final bool recordatorioActivo;
 
   Soat({
+    this.vehiculoId,
     required this.fechaExpedicion,
     required this.fechaVencimiento,
     required this.aseguradora,
@@ -29,8 +24,13 @@ class Soat {
     required this.recordatorioActivo,
   });
 
+  // ============================================================
+  // CONVERSIÓN PARA FIRESTORE
+  // ============================================================
+
   Map<String, dynamic> toMap() {
     return {
+      if (vehiculoId != null) 'vehiculoId': vehiculoId,
       'fechaExpedicion': Timestamp.fromDate(fechaExpedicion),
       'fechaVencimiento': Timestamp.fromDate(fechaVencimiento),
       'aseguradora': aseguradora,
@@ -41,6 +41,7 @@ class Soat {
 
   factory Soat.fromMap(Map<String, dynamic> d) {
     return Soat(
+      vehiculoId: d['vehiculoId'] as String?,
       fechaExpedicion:
           (d['fechaExpedicion'] as Timestamp?)?.toDate() ?? DateTime.now(),
       fechaVencimiento:
@@ -51,8 +52,40 @@ class Soat {
     );
   }
 
-  // Días que faltan para el vencimiento.
-  // Negativo si ya venció, 0 si vence hoy.
+  // ============================================================
+  // CONVERSIÓN PARA SQLITE
+  // ============================================================
+
+  Map<String, dynamic> toSqliteMap() {
+    return {
+      'vehiculo_id': vehiculoId,
+      'fecha_expedicion': fechaExpedicion.toIso8601String(),
+      'fecha_vencimiento': fechaVencimiento.toIso8601String(),
+      'aseguradora': aseguradora,
+      'numero_poliza': numeroPoliza,
+      'recordatorio_activo': recordatorioActivo ? 1 : 0,
+    };
+  }
+
+  factory Soat.fromSqliteMap(Map<String, Object?> fila) {
+    return Soat(
+      vehiculoId: fila['vehiculo_id'] as String?,
+      fechaExpedicion: DateTime.parse(
+        fila['fecha_expedicion'] as String,
+      ),
+      fechaVencimiento: DateTime.parse(
+        fila['fecha_vencimiento'] as String,
+      ),
+      aseguradora: fila['aseguradora'] as String? ?? '',
+      numeroPoliza: fila['numero_poliza'] as String? ?? '',
+      recordatorioActivo: fila['recordatorio_activo'] == 1,
+    );
+  }
+
+  // ============================================================
+  // ESTADO DEL SOAT
+  // ============================================================
+
   int get diasParaVencer {
     final hoy = DateTime.now();
     final soloHoy = DateTime(hoy.year, hoy.month, hoy.day);
@@ -61,6 +94,7 @@ class Soat {
       fechaVencimiento.month,
       fechaVencimiento.day,
     );
+
     return soloVence.difference(soloHoy).inDays;
   }
 
@@ -74,11 +108,15 @@ class Soat {
     return 'Vigente';
   }
 
-  // Texto corto para la tarjeta de recordatorios.
   String get descripcionVencimiento {
     final dias = diasParaVencer;
-    if (dias < 0) return 'Venció hace ${-dias} ${-dias == 1 ? 'día' : 'días'}';
+
+    if (dias < 0) {
+      return 'Venció hace ${-dias} ${-dias == 1 ? 'día' : 'días'}';
+    }
+
     if (dias == 0) return 'Vence hoy';
+
     return 'Vence en $dias ${dias == 1 ? 'día' : 'días'}';
   }
 }
@@ -105,12 +143,12 @@ DocumentReference<Map<String, dynamic>> documentoSoat() {
       .doc('soat');
 }
 
-// Devuelve el SOAT guardado, o null si el usuario aún no lo registra.
-// Sin conexión, Firestore responde con la copia local.
 Future<Soat?> cargarSoat() async {
   final doc = await documentoSoat().get();
   final datos = doc.data();
+
   if (!doc.exists || datos == null) return null;
+
   return Soat.fromMap(datos);
 }
 
@@ -118,8 +156,6 @@ Future<Soat?> cargarSoat() async {
 // ALERTA EMERGENTE (POP-UP)
 // ============================================================
 
-// Muestra un AlertDialog si el SOAT está vencido o vence pronto
-// y el recordatorio está activado. Si no hay nada que avisar, no hace nada.
 Future<void> mostrarAlertaSoat(BuildContext context, Soat soat) async {
   if (!soat.recordatorioActivo) return;
   if (!soat.vencido && !soat.porVencer) return;
@@ -143,16 +179,14 @@ Future<void> mostrarAlertaSoat(BuildContext context, Soat soat) async {
 
   final titulo = soat.vencido ? 'SOAT vencido' : 'SOAT por vencer';
 
-  // 1. Notificación local en la barra del teléfono.
   try {
     await avisarSoat(titulo, mensaje);
   } catch (_) {
-    // Si falla (por ejemplo, sin permiso), se sigue con el pop-up.
+    // Si falla la notificación, se conserva la alerta emergente.
   }
 
   if (!context.mounted) return;
 
-  // 2. Alerta emergente dentro de la app.
   await showDialog<void>(
     context: context,
     builder: (context) {
@@ -175,12 +209,12 @@ Future<void> mostrarAlertaSoat(BuildContext context, Soat soat) async {
   );
 }
 
-// Carga el SOAT y, si hace falta, muestra la alerta.
-// Los errores se ignoran: la alerta es un aviso, no debe romper la pantalla.
 Future<void> revisarVencimientoSoat(BuildContext context) async {
   try {
     final soat = await cargarSoat();
+
     if (soat == null || !context.mounted) return;
+
     await mostrarAlertaSoat(context, soat);
   } catch (_) {
     // Sin sesión o sin datos: no se muestra nada.

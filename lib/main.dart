@@ -2,28 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'firebase_options.dart';
 
-import 'avisos.dart';
+// Servicios
+// Servicios
+import 'data/services/avisos.dart';
 
-import 'gastos.dart';
+// Modelos
+import 'data/models/soat.dart';
 
-import 'recordatorios.dart';
-
-import 'soat.dart';
-
-import 'login.dart';
-
-import 'mi_vehiculo.dart';
-
-import 'widgets/reminder_card.dart';
-
-import 'widgets/summary_card.dart';
-
-import 'widgets/vehicle_status_row.dart';
-
-import 'mantenimiento.dart';
-
+// Presentación
+import 'presentation/auth/login.dart';
+import 'presentation/gastos/gastos.dart';
+import 'presentation/recordatorios/recordatorios.dart';
+import 'presentation/vehiculos/mi_vehiculo.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -69,11 +62,6 @@ class MainApp extends StatelessWidget {
 
           title: 'DriveWise',
 
-          // ==================================================================
-
-          // TEMA CLARO
-
-          // ==================================================================
 
           theme: ThemeData(
 
@@ -271,13 +259,32 @@ class MainApp extends StatelessWidget {
 
           // Pantalla inicial.
 
-          home: LoginPage(
+          home: StreamBuilder<User?>(
+  stream: FirebaseAuth.instance.authStateChanges(),
+  initialData: FirebaseAuth.instance.currentUser,
+  builder: (context, snapshot) {
+    final usuario = snapshot.data;
+    debugPrint('ESTADO AUTH: ${snapshot.connectionState}');
+debugPrint('USUARIO AUTH: ${usuario?.uid ?? "NULL"}');
 
-            temaOscuro: themeMode == ThemeMode.dark,
+    if (usuario == null) {
+      return LoginPage(
+        temaOscuro: themeMode == ThemeMode.dark,
+        onCambiarTema: _cambiarTema,
+      );
+    }
 
-            onCambiarTema: _cambiarTema,
+    final nombreUsuario = usuario.displayName?.trim().isNotEmpty == true
+        ? usuario.displayName!.trim().split(' ').first
+        : (usuario.email?.split('@').first ?? 'Usuario');
 
-          ),
+    return DashboardPage(
+      temaOscuro: themeMode == ThemeMode.dark,
+      onCambiarTema: _cambiarTema,
+      nombreUsuario: nombreUsuario,
+    );
+  },
+),
 
         );
 

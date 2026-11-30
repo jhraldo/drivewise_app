@@ -4,7 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../domain/entities/documento.dart';
 import '../../domain/repositories/documento_repository.dart';
-import '../datos/documento_dto.dart';
+import '../documento_dto.dart';
+
 
 class FirestoreDocumentoRepository implements DocumentoRepository {
   final FirebaseFirestore _db = FirebaseFirestore.instance;

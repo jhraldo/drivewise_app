@@ -1,13 +1,14 @@
+
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'detalle_gasto.dart';
 import 'nuevo_gasto.dart';
+import '../../data/sqlite/sqlite_gasto_repository.dart';
 
-// ============================================================
-// MODELO DEL GASTO
-// ============================================================
 
 class Gasto {
   final String id;
@@ -30,8 +31,7 @@ class Gasto {
     required this.notas,
   });
 
-  // Convertir el gasto en un mapa para guardarlo en Firestore.
-  // Firestore guarda DateTime como Timestamp.
+  // Mapa para Firestore.
   Map<String, dynamic> toMap() {
     return {
       'categoria': categoria,
@@ -45,9 +45,26 @@ class Gasto {
     };
   }
 
-  // Crear un gasto a partir de un documento de Firestore.
-  factory Gasto.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+  // Mapa para SQLite.
+  Map<String, dynamic> toSqliteMap() {
+    return {
+      'id': id,
+      'categoria': categoria,
+      'descripcion': descripcion,
+      'fecha': fecha.toIso8601String(),
+      'kilometraje': kilometraje,
+      'valor': valor,
+      'proveedor': proveedor,
+      'notas': notas,
+    };
+  }
+
+  // Crear gasto desde Firestore.
+  factory Gasto.fromDoc(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     final d = doc.data()!;
+
     return Gasto(
       id: doc.id,
       categoria: d['categoria'] as String? ?? 'Otros',
@@ -61,8 +78,10 @@ class Gasto {
   }
 }
 
-// Colección de gastos del usuario autenticado:
-// usuarios/{uid}/gastos
+// ============================================================
+// COLECCIÓN DE GASTOS
+// ============================================================
+
 CollectionReference<Map<String, dynamic>> coleccionGastos() {
   final usuario = FirebaseAuth.instance.currentUser;
 
@@ -90,19 +109,96 @@ class GastosPage extends StatefulWidget {
 class _GastosPageState extends State<GastosPage> {
   late Stream<QuerySnapshot<Map<String, dynamic>>> _gastosStream;
 
+  SqliteGastoRepository? _sqliteGastos;
+
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
+      _suscripcionSQLite;
+
+  bool _sqliteDisponible = false;
+
   @override
   void initState() {
     super.initState();
-    _gastosStream = coleccionGastos().snapshots();
+
+    _gastosStream = coleccionGastos().snapshots(
+      includeMetadataChanges: true,
+    );
+
+    _inicializarSQLite();
+  }
+
+  // Inicializar SQLite y comenzar a guardar las copias locales.
+  Future<void> _inicializarSQLite() async {
+    try {
+      final repositorio = await SqliteGastoRepository.abrir();
+
+      if (!mounted) {
+        await repositorio.cerrar();
+        return;
+      }
+
+      _sqliteGastos = repositorio;
+
+      setState(() {
+        _sqliteDisponible = true;
+      });
+
+      _escucharGastosParaSQLite();
+    } catch (e) {
+      debugPrint('Error inicializando SQLite de gastos: $e');
+    }
+  }
+
+  // Escuchar los cambios de Firestore y copiarlos a SQLite.
+  void _escucharGastosParaSQLite() {
+    _suscripcionSQLite?.cancel();
+
+    _suscripcionSQLite = _gastosStream.listen(
+      (datos) async {
+        final repositorio = _sqliteGastos;
+
+        if (repositorio == null) return;
+
+        for (final doc in datos.docs) {
+          try {
+            final gasto = Gasto.fromDoc(doc);
+            final mapa = gasto.toSqliteMap();
+
+            if (doc.metadata.hasPendingWrites) {
+              await repositorio.guardar(mapa);
+            } else {
+              await repositorio.guardarDesdeFirestore(mapa);
+            }
+          } catch (e) {
+            debugPrint(
+              'Error guardando gasto ${doc.id} en SQLite: $e',
+            );
+          }
+        }
+      },
+      onError: (error) {
+        debugPrint('Error escuchando gastos: $error');
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _suscripcionSQLite?.cancel();
+    _sqliteGastos?.cerrar();
+
+    super.dispose();
   }
 
   String formatoPesos(double valor) {
     return '\$${valor.toStringAsFixed(0)}';
   }
 
+  // ============================================================
+  // NAVEGACIÓN
+  // ============================================================
+
   void abrirNuevoGasto() {
-    // La lista se actualiza sola gracias a snapshots(),
-    // por eso no hace falta recibir nada al volver.
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -110,6 +206,10 @@ class _GastosPageState extends State<GastosPage> {
       ),
     );
   }
+
+  // ============================================================
+  // ICONOS
+  // ============================================================
 
   IconData iconoCategoria(String categoria) {
     switch (categoria) {
@@ -136,6 +236,10 @@ class _GastosPageState extends State<GastosPage> {
     }
   }
 
+  // ============================================================
+  // CONSTRUIR PANTALLA
+  // ============================================================
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -161,8 +265,12 @@ class _GastosPageState extends State<GastosPage> {
               accion: TextButton.icon(
                 onPressed: () {
                   setState(() {
-                    _gastosStream = coleccionGastos().snapshots();
+                    _gastosStream = coleccionGastos().snapshots(
+                      includeMetadataChanges: true,
+                    );
                   });
+
+                  _escucharGastosParaSQLite();
                 },
                 icon: const Icon(Icons.refresh),
                 label: const Text('Reintentar'),
@@ -172,17 +280,23 @@ class _GastosPageState extends State<GastosPage> {
 
           // Estado de carga.
           if (!snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
           }
 
           final datos = snap.data!;
 
           // Ordenar del más reciente al más antiguo.
           final documentos = [...datos.docs];
+
           documentos.sort((a, b) {
-            return Gasto.fromDoc(b).fecha.compareTo(Gasto.fromDoc(a).fecha);
+            return Gasto.fromDoc(b)
+                .fecha
+                .compareTo(Gasto.fromDoc(a).fecha);
           });
 
+          // Calcular total.
           final totalGastado = documentos.fold<double>(
             0,
             (total, doc) => total + Gasto.fromDoc(doc).valor,
@@ -190,7 +304,7 @@ class _GastosPageState extends State<GastosPage> {
 
           return Column(
             children: [
-              // Aviso cuando los datos vienen de la copia local.
+              // Aviso de conexión.
               if (datos.metadata.isFromCache)
                 Container(
                   width: double.infinity,
@@ -212,6 +326,11 @@ class _GastosPageState extends State<GastosPage> {
                   ),
                 ),
 
+              // Aviso de disponibilidad SQLite.
+              if (!_sqliteDisponible)
+                const LinearProgressIndicator(),
+
+              // Total gastado.
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Card(
@@ -229,12 +348,16 @@ class _GastosPageState extends State<GastosPage> {
                           children: [
                             const Text(
                               'Total gastado',
-                              style: TextStyle(fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               formatoPesos(totalGastado),
-                              style: Theme.of(context).textTheme.headlineSmall,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineSmall,
                             ),
                           ],
                         ),
@@ -244,6 +367,7 @@ class _GastosPageState extends State<GastosPage> {
                 ),
               ),
 
+              // Historial.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Align(
@@ -259,7 +383,6 @@ class _GastosPageState extends State<GastosPage> {
 
               Expanded(
                 child: documentos.isEmpty
-                    // Estado vacío.
                     ? _mensajeEstado(
                         icono: Icons.receipt_long_outlined,
                         titulo: 'Aún no tienes gastos registrados',
@@ -267,10 +390,16 @@ class _GastosPageState extends State<GastosPage> {
                             'Toca "Nuevo gasto" para registrar el primero.',
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+                        padding: const EdgeInsets.fromLTRB(
+                          16,
+                          0,
+                          16,
+                          90,
+                        ),
                         itemCount: documentos.length,
                         itemBuilder: (context, index) {
                           final doc = documentos[index];
+
                           return _filaGasto(doc);
                         },
                       ),
@@ -282,10 +411,15 @@ class _GastosPageState extends State<GastosPage> {
     );
   }
 
-  Widget _filaGasto(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  // ============================================================
+  // TARJETA DE GASTO
+  // ============================================================
+
+  Widget _filaGasto(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     final gasto = Gasto.fromDoc(doc);
 
-    // hasPendingWrites es true mientras el gasto no llega al servidor.
     final sinEnviar = doc.metadata.hasPendingWrites;
 
     return Card(
@@ -295,7 +429,9 @@ class _GastosPageState extends State<GastosPage> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => DetalleGastoPage(gasto: gasto),
+              builder: (context) => DetalleGastoPage(
+                gasto: gasto,
+              ),
             ),
           );
         },
@@ -304,7 +440,9 @@ class _GastosPageState extends State<GastosPage> {
         ),
         title: Text(
           gasto.descripcion,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
         ),
         subtitle: Text(
           sinEnviar
@@ -313,11 +451,17 @@ class _GastosPageState extends State<GastosPage> {
         ),
         trailing: Text(
           formatoPesos(gasto.valor),
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
   }
+
+  // ============================================================
+  // MENSAJES DE ESTADO
+  // ============================================================
 
   Widget _mensajeEstado({
     required IconData icono,
@@ -339,7 +483,10 @@ class _GastosPageState extends State<GastosPage> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 6),
-            Text(descripcion, textAlign: TextAlign.center),
+            Text(
+              descripcion,
+              textAlign: TextAlign.center,
+            ),
             if (accion != null) ...[
               const SizedBox(height: 12),
               accion,

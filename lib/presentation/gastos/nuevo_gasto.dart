@@ -1,7 +1,11 @@
+
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'gastos.dart';
+import '../../data/sqlite/sqlite_gasto_repository.dart';
 
 class NuevoGastoPage extends StatefulWidget {
   const NuevoGastoPage({super.key});
@@ -11,7 +15,6 @@ class NuevoGastoPage extends StatefulWidget {
 }
 
 class _NuevoGastoPageState extends State<NuevoGastoPage> {
-
   final formKey = GlobalKey<FormState>();
 
   final descripcionController = TextEditingController();
@@ -33,6 +36,8 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
   String categoriaSeleccionada = 'Aceite';
   DateTime fechaSeleccionada = DateTime.now();
 
+  bool guardando = false;
+
   @override
   void dispose() {
     descripcionController.dispose();
@@ -52,72 +57,140 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
       lastDate: DateTime(2035),
     );
 
-    if (fecha == null) {
-      return;
-    }
-
-    if (!mounted) return;
+    if (fecha == null || !mounted) return;
 
     setState(() {
       fechaSeleccionada = fecha;
     });
   }
 
-  void guardarGasto() {
-    if (!formKey.currentState!.validate()) {
+  // ============================================================
+  // GUARDAR GASTO
+  // ============================================================
+
+  Future<void> guardarGasto() async {
+    if (guardando || !formKey.currentState!.validate()) {
       return;
     }
 
-    final nuevoGasto = Gasto(
-      categoria: categoriaSeleccionada,
-      descripcion: descripcionController.text.trim(),
-      fecha: fechaSeleccionada,
-      kilometraje: int.parse(kilometrajeController.text.trim()),
-      valor: double.parse(valorController.text.trim()),
-      proveedor: proveedorController.text.trim(),
-      notas: notasController.text.trim(),
-    );
+    setState(() {
+      guardando = true;
+    });
 
-    // Se guarda el ScaffoldMessenger antes de cerrar la pantalla,
-    // para poder mostrar mensajes en la pantalla de gastos.
     final messenger = ScaffoldMessenger.of(context);
 
-    // Sin internet, Firestore guarda el gasto en la copia local y lo
-    // envía cuando vuelve la conexión. El Future de add() solo termina
-    // cuando el servidor confirma, por eso NO se espera aquí: así la
-    // pantalla no se queda bloqueada sin conexión.
-    enviarGasto(nuevoGasto, messenger);
+    try {
+      // Generar ID antes de guardar para utilizar el mismo
+      // identificador en SQLite y Firestore.
+      final referencia = coleccionGastos().doc();
 
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Gasto registrado')),
-    );
+      final nuevoGasto = Gasto(
+        id: referencia.id,
+        categoria: categoriaSeleccionada,
+        descripcion: descripcionController.text.trim(),
+        fecha: fechaSeleccionada,
+        kilometraje: int.parse(
+          kilometrajeController.text.trim(),
+        ),
+        valor: double.parse(
+          valorController.text.trim(),
+        ),
+        proveedor: proveedorController.text.trim(),
+        notas: notasController.text.trim(),
+      );
 
-    Navigator.pop(context);
+      // 1. Guardar primero en SQLite.
+      final sqlite = await SqliteGastoRepository.abrir();
+
+      try {
+        await sqlite.guardar(
+          nuevoGasto.toSqliteMap(),
+        );
+      } finally {
+        await sqlite.cerrar();
+      }
+
+      if (!mounted) return;
+
+      // 2. Enviar a Firestore sin bloquear la pantalla
+      // mientras se recupera la conexión.
+      unawaited(
+        enviarGasto(referencia, nuevoGasto, messenger),
+      );
+
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Gasto guardado en el dispositivo. Sincronizando con la nube.',
+          ),
+        ),
+      );
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          guardando = false;
+        });
+      }
+
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'No se pudo guardar el gasto localmente: $e',
+          ),
+        ),
+      );
+    }
   }
 
-  // Envía el gasto a Firestore y avisa si el servidor lo rechaza.
+  // ============================================================
+  // SINCRONIZACIÓN CON FIRESTORE
+  // ============================================================
+
   Future<void> enviarGasto(
+    DocumentReference<Map<String, dynamic>> referencia,
     Gasto gasto,
     ScaffoldMessengerState messenger,
   ) async {
     try {
-      await coleccionGastos().add(gasto.toMap());
-    } on FirebaseException catch (e) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            e.code == 'permission-denied'
-                ? 'No tienes permiso para guardar gastos. Inicia sesión.'
-                : 'No se pudo guardar el gasto: ${e.code}',
+      await referencia.set(gasto.toMap());
+
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Gasto sincronizado con Firestore.'),
           ),
-        ),
-      );
+        );
+      }
+    } on FirebaseException catch (e) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              e.code == 'permission-denied'
+                  ? 'El gasto quedó guardado localmente, pero no tienes permiso para sincronizarlo.'
+                  : 'El gasto quedó guardado localmente. Pendiente de sincronización: ${e.code}',
+            ),
+          ),
+        );
+      }
     } catch (e) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Ocurrió un error al guardar el gasto.')),
-      );
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'El gasto quedó guardado localmente. No se pudo confirmar la sincronización.',
+            ),
+          ),
+        );
+      }
     }
   }
+
+  // ============================================================
+  // INTERFAZ
+  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -125,13 +198,11 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
       appBar: AppBar(
         title: const Text('Nuevo gasto'),
       ),
-
       body: Form(
         key: formKey,
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-
             Text(
               'Registrar gasto',
               style: Theme.of(context).textTheme.headlineSmall,
@@ -146,14 +217,12 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.category_outlined),
               ),
-
               items: categorias.map((categoria) {
                 return DropdownMenuItem<String>(
                   value: categoria,
                   child: Text(categoria),
                 );
               }).toList(),
-
               onChanged: (valorSeleccionado) {
                 if (valorSeleccionado != null) {
                   setState(() {
@@ -173,12 +242,10 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.description_outlined),
               ),
-
               validator: (valor) {
-                if (valor == null || valor.isEmpty) {
+                if (valor == null || valor.trim().isEmpty) {
                   return 'Ingresa una descripción';
                 }
-
                 return null;
               },
             ),
@@ -193,7 +260,6 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.calendar_today_outlined),
                 ),
-
                 child: Text(
                   '${fechaSeleccionada.day}/${fechaSeleccionada.month}/${fechaSeleccionada.year}',
                 ),
@@ -211,7 +277,6 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.speed_outlined),
               ),
-
               validator: (valor) {
                 if (valor == null || valor.isEmpty) {
                   return 'Ingresa el kilometraje';
@@ -236,13 +301,15 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
                 prefixIcon: Icon(Icons.attach_money),
                 border: OutlineInputBorder(),
               ),
-
               validator: (valorIngresado) {
-                if (valorIngresado == null || valorIngresado.isEmpty) {
+                if (valorIngresado == null ||
+                    valorIngresado.isEmpty) {
                   return 'Ingresa el valor';
                 }
 
-                final valor = double.tryParse(valorIngresado.trim());
+                final valor = double.tryParse(
+                  valorIngresado.trim(),
+                );
 
                 if (valor == null) {
                   return 'Ingresa un valor válido';
@@ -286,9 +353,19 @@ class _NuevoGastoPageState extends State<NuevoGastoPage> {
             SizedBox(
               height: 50,
               child: ElevatedButton.icon(
-                onPressed: guardarGasto,
-                icon: const Icon(Icons.save_outlined),
-                label: const Text('Guardar gasto'),
+                onPressed: guardando ? null : guardarGasto,
+                icon: guardando
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: Text(
+                  guardando ? 'Guardando...' : 'Guardar gasto',
+                ),
               ),
             ),
           ],

@@ -1,14 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import 'soat.dart';
+import '../../data/models/soat.dart';
 
-// ============================================================
-// DETALLE / REGISTRO DEL SOAT
-// ============================================================
-//
-// Permite registrar o actualizar los datos del SOAT.
-// Al guardar, regresa el Soat a la pantalla anterior.
+
 
 class DetalleSoatPage extends StatefulWidget {
   const DetalleSoatPage({super.key});
