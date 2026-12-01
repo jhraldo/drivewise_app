@@ -8,7 +8,7 @@
 | Asignatura | Programación Móvil (IF2004) |
 | Grupo | 20262-IF2004-PROGRAMACIÓN MÓVIL-G602svg |
 | Integrantes | Jorge Giraldo, Santiago Echeverri y Alejandra Villa |
-| Versión del documento | 1.1 |
+| Versión del documento | 1.2 |
 | Fecha de actualización | Noviembre de 2026 |
 
 ## Tabla de contenido
@@ -101,7 +101,7 @@ Las funcionalidades previstas para DriveWise son:
 - Consulta del historial del vehículo.
 - Preferencia de tema claro u oscuro.
 
-En la versión revisada del proyecto ya existen pantallas para inicio de sesión, inicio o Dashboard, información del vehículo, gastos, nuevo gasto, mantenimiento, recordatorios y detalle del SOAT. Algunas presentan información de ejemplo y otras tienen navegación o captura de datos parcialmente implementadas. El registro de usuario y el perfil aparecen en los mockups como parte de la propuesta visual, pero no se consideran pantallas funcionales de la versión actual.
+En la versión actual ya funcionan el inicio de sesión y el registro de usuario, el registro de vehículos, los gastos, los mantenimientos, los documentos del vehículo, el SOAT con su alerta de vencimiento y la consulta de llamados a revisión. La información se guarda en Firebase y también en el teléfono, para poder consultarla sin internet. El perfil del usuario sigue siendo solo una propuesta visual.
 
 ## 7. Requerimientos funcionales
 
@@ -177,7 +177,7 @@ Usuario
           +--- Recordatorios
 ```
 
-Este modelo representa la organización conceptual de la información del proyecto. La estructura definitiva de las tablas y sus campos se establecerá cuando se implemente la persistencia local.
+Este modelo representa la organización conceptual de la información del proyecto. La forma en que se guarda en la versión actual se explica en el punto [14.7](#147-almacenamiento-de-la-información).
 
 ## 11. Pantallas y mapa de navegación
 
@@ -185,16 +185,25 @@ Este modelo representa la organización conceptual de la información del proyec
 
 | ID | Pantalla | Descripción | Estado en el código revisado |
 |---|---|---|---|
-| P-01 | Inicio de sesión | Permite ingresar a la aplicación. | Existe pantalla navegable; no valida credenciales reales. |
-| P-02 | Registro de usuario | Permite crear los datos de un usuario. | Mockup de referencia; no implementada como pantalla funcional. |
-| P-03 | Dashboard o Inicio | Muestra un resumen y accesos a las secciones principales. | Implementada visualmente, con información de ejemplo. |
-| P-04 | Mi vehículo | Muestra información general del vehículo. | Implementada con información de ejemplo. |
-| P-05 | Mantenimiento | Presenta información de mantenimientos, próximos e historial. | Implementada con datos estáticos. |
-| P-06 | Nuevo gasto | Permite ingresar la información de un gasto. | Formulario implementado con validaciones y retorno del objeto. |
-| P-07 | Gastos | Muestra los gastos registrados. | Implementada; los datos actuales se mantienen en memoria. |
-| P-08 | Recordatorios | Muestra recordatorios del vehículo. | Implementada con información de ejemplo. |
-| P-09 | Detalle SOAT | Muestra información relacionada con el SOAT. | Implementada con información fija. |
+| P-01 | Inicio de sesión | Permite ingresar a la aplicación. | Funcional. Valida el correo y la contraseña con Firebase. |
+| P-02 | Registro de usuario | Permite crear los datos de un usuario. | Funcional. Está en la misma pantalla del inicio de sesión y crea la cuenta en Firebase. |
+| P-03 | Dashboard o Inicio | Muestra un resumen y accesos a las secciones principales. | Funcional. Muestra los vehículos del usuario y accesos a Gastos y Recordatorios. |
+| P-04 | Mi vehículo | Muestra información general del vehículo. | Funcional. Registra vehículos, muestra la foto del modelo y los llamados a revisión. |
+| P-05 | Mantenimiento | Presenta información de mantenimientos, próximos e historial. | Funcional. Registra mantenimientos y los muestra en resumen e historial. |
+| P-06 | Nuevo gasto | Permite ingresar la información de un gasto. | Funcional. Valida los datos y guarda el gasto. |
+| P-07 | Gastos | Muestra los gastos registrados. | Funcional. Lista los gastos guardados y el total gastado. |
+| P-08 | Recordatorios | Muestra recordatorios del vehículo. | Funcional para el SOAT. Los demás recordatorios aparecen como "Próximamente". |
+| P-09 | Detalle SOAT | Muestra información relacionada con el SOAT. | Funcional. Formulario para registrar las fechas y los datos del SOAT. |
 | P-10 | Perfil | Presenta la información del usuario. | Mockup de referencia; no implementada como pantalla funcional. |
+
+Además de las pantallas de los mockups, se agregaron estas:
+
+| Pantalla | Descripción |
+|---|---|
+| Documentos del vehículo | Registra, edita y elimina documentos, con opción de adjuntar una foto o un PDF. |
+| Llamados a revisión | Lista y detalle de los llamados a revisión del modelo (API de NHTSA). |
+| Seleccionar modelo | Catálogo de modelos para llenar el campo Modelo al registrar un vehículo. |
+| Detalle de gasto | Muestra todos los datos de un gasto guardado. |
 
 ### 11.2 Mapa de navegación
 
@@ -227,7 +236,7 @@ El flujo principal comienza en la pantalla de inicio de sesión y continúa haci
           +------------+ +----------+ +------------+
 ```
 
-El registro de usuario (P-02) y el perfil (P-10) forman parte de los diseños de referencia, pero no están conectados al flujo funcional actual.
+El perfil (P-10) forma parte de los diseños de referencia, pero no está conectado al flujo funcional actual. El registro de usuario (P-02) se hace desde la misma pantalla de inicio de sesión. La navegación completa de la versión actual está en el punto [14.4](#144-navegación-y-paso-de-información).
 
 ## 12. Mockups de la aplicación
 
@@ -333,64 +342,114 @@ El usuario ingresa a la aplicación y accede al Dashboard. Desde allí puede con
 
 DriveWise está desarrollado con Flutter y Dart. La interfaz utiliza los componentes de Material de Flutter.
 
-La versión de SDK declarada en el proyecto es Dart `^3.12.2`. La aplicación se organiza en archivos Dart separados para las pantallas y en una carpeta para algunos widgets reutilizables.
+La versión de SDK declarada en el proyecto es Dart `^3.12.2`.
+
+Paquetes principales:
+
+| Paquete | Para qué se usa |
+|---|---|
+| `firebase_core` | Conectar la aplicación con el proyecto de Firebase. |
+| `firebase_auth` | Iniciar sesión y crear cuentas con correo y contraseña. |
+| `cloud_firestore` | Guardar y consultar la información en la nube. |
+| `sqflite` | Guardar una copia de la información en el teléfono. |
+| `flutter_local_notifications` | Mostrar el aviso de vencimiento del SOAT en la barra del teléfono. |
+| `http` | Consultar las APIs de NHTSA y Wikipedia. |
+| `file_picker` e `image_picker` | Adjuntar un PDF o una foto a un documento. |
+| `syncfusion_flutter_pdfviewer` | Ver los PDF adjuntos dentro de la aplicación. |
 
 ### 14.2 Estructura actual del código
 
+El código está organizado en tres capas. Cada capa tiene una tarea:
+
+- **`data`**: guarda y consulta la información (Firebase, SQLite y APIs externas).
+- **`domain`**: define los datos principales de la aplicación (vehículo, usuario, documento) y las acciones que se pueden hacer con ellos. No depende de Flutter ni de Firebase.
+- **`presentation`**: contiene las pantallas, sus ViewModels y los widgets reutilizables.
+
 ```text
 lib/
-├── main.dart
-├── login.dart
-├── mi_vehiculo.dart
-├── mantenimiento.dart
-├── detalle_soat.dart
-├── gastos.dart
-├── nuevo_gasto.dart
-├── recordatorios.dart
-└── widgets/
-    ├── reminder_card.dart
-    ├── summary_card.dart
-    └── vehicle_status_row.dart
+├── main.dart                   Arranque de la aplicación y tema
+├── firebase_options.dart       Configuración de Firebase
+├── data/
+│   ├── dtos/                   Conversión del vehículo para Firestore y SQLite
+│   ├── firestore/              Lectura y escritura en Firebase
+│   ├── sqlite/                 Lectura y escritura en el teléfono
+│   ├── models/                 Modelos de SOAT y mantenimiento
+│   ├── repositories/           Catálogo, llamados, imágenes y coordinadores
+│   └── services/               APIs externas, notificaciones y archivos
+├── domain/
+│   ├── entities/               Vehículo, usuario y documento
+│   ├── models/                 Modelo de vehículo, llamado a revisión e imagen
+│   ├── repositories/           Contratos que la capa data debe cumplir
+│   └── usecases/               Acciones: observar vehículos, guardar documento, etc.
+└── presentation/
+    ├── auth/                   Inicio de sesión y registro
+    ├── inicio/                 Pantalla de inicio
+    ├── cuenta/                 Estado de la sesión
+    ├── vehiculos/              Mi vehículo y registro de vehículo
+    ├── catalogo/               Selección de modelo
+    ├── llamados/               Llamados a revisión
+    ├── mantenimiento/          Mantenimientos
+    ├── documentos/             Documentos y detalle del SOAT
+    ├── gastos/                 Gastos, nuevo gasto y detalle de gasto
+    ├── recordatorios/          Recordatorios
+    └── widgets/                Widgets reutilizables
 ```
 
 ### 14.3 Descripción de los archivos principales
 
 | Archivo | Responsabilidad |
 |---|---|
-| `main.dart` | Inicia la aplicación, configura el tema y contiene la pantalla Dashboard. |
-| `login.dart` | Presenta la pantalla de inicio de sesión y permite continuar al Dashboard. |
-| `mi_vehiculo.dart` | Presenta la información general del vehículo y el acceso a mantenimiento. |
-| `mantenimiento.dart` | Presenta las secciones de resumen, próximos mantenimientos e historial. |
-| `detalle_soat.dart` | Muestra la información de detalle del SOAT. |
-| `gastos.dart` | Presenta el listado de gastos y permite abrir el formulario para crear uno nuevo. |
-| `nuevo_gasto.dart` | Contiene el formulario de registro de gastos y sus validaciones. |
-| `recordatorios.dart` | Presenta los recordatorios y permite consultar el detalle del SOAT. |
-| `widgets/reminder_card.dart` | Widget reutilizable para mostrar un recordatorio. |
-| `widgets/summary_card.dart` | Widget reutilizable para mostrar información resumida. |
-| `widgets/vehicle_status_row.dart` | Widget reutilizable para mostrar el estado de un elemento del vehículo. |
+| `main.dart` | Inicia Firebase y las notificaciones, configura el tema y decide si mostrar el inicio de sesión o la pantalla de inicio. |
+| `presentation/auth/login.dart` | Inicio de sesión y creación de cuenta con Firebase. |
+| `presentation/cuenta/cuenta_view_model.dart` | Indica si hay una sesión iniciada y permite cerrarla. |
+| `presentation/inicio/inicio_pantalla.dart` | Pantalla de inicio: lista de vehículos y accesos a Gastos y Recordatorios. Al abrirse revisa el vencimiento del SOAT. |
+| `presentation/inicio/inicio_view_model.dart` | Consulta los vehículos del usuario para la pantalla de inicio. |
+| `presentation/vehiculos/mi_vehiculo.dart` | Información del vehículo, formulario de registro y accesos a mantenimiento, documentos y llamados a revisión. |
+| `presentation/mantenimiento/mantenimiento.dart` | Registro de mantenimientos, resumen, próximos e historial. |
+| `presentation/documentos/documentos_page.dart` | Registro, edición y eliminación de documentos, con foto o PDF adjunto. |
+| `presentation/documentos/detalle_soat.dart` | Formulario para registrar o modificar el SOAT. |
+| `presentation/gastos/gastos.dart` | Lista de gastos guardados y total gastado. |
+| `presentation/gastos/nuevo_gasto.dart` | Formulario de nuevo gasto con sus validaciones. |
+| `presentation/gastos/detalle_gasto.dart` | Detalle de un gasto. |
+| `presentation/recordatorios/recordatorios.dart` | Tarjeta del SOAT con su estado y demás recordatorios. |
+| `data/models/soat.dart` | Datos del SOAT, cálculo de días para vencer y alerta emergente. |
+| `data/services/avisos.dart` | Notificación local del vencimiento del SOAT. |
+| `data/repositories/*_coordinador.dart` | Deciden cuándo usar Firebase y cuándo SQLite para documentos y mantenimientos. |
 
 ### 14.4 Navegación y paso de información
 
-La navegación entre pantallas se realiza principalmente con `Navigator.push`, `Navigator.pushReplacement` y `Navigator.pop`, utilizando `MaterialPageRoute`.
+La navegación entre pantallas se realiza principalmente con `Navigator.push` y `Navigator.pop`, utilizando `MaterialPageRoute`. La primera pantalla depende de la sesión: si el usuario no ha iniciado sesión se muestra el Login; si ya inició sesión se muestra el Inicio.
 
 | Pantalla de origen | Acción | Pantalla de destino | Información que se pasa |
 |---|---|---|---|
-| Login | Iniciar sesión en la versión actual | Dashboard | Parámetros de tema y función para cambiarlo. |
-| Dashboard | Seleccionar Gastos | Gastos | No se pasa un registro específico. |
-| Dashboard | Seleccionar Mi vehículo | Mi vehículo | No se pasa un registro específico. |
-| Dashboard | Cerrar sesión | Login | Parámetros de tema y función para cambiarlo. |
-| Mi vehículo | Seleccionar Mantenimiento | Mantenimiento | No se pasa un registro específico. |
-| Gastos | Seleccionar Nuevo gasto | Nuevo gasto | Se espera un objeto `Gasto` como resultado al regresar. |
-| Nuevo gasto | Guardar el formulario | Gastos | Devuelve el objeto `Gasto` mediante `Navigator.pop`. |
-| Recordatorios | Consultar SOAT | Detalle SOAT | La pantalla de detalle muestra información fija. |
+| Login | Iniciar sesión o crear cuenta | Inicio | El cambio de pantalla es automático al detectar la sesión. |
+| Inicio | Seleccionar un vehículo | Mi vehículo | No se pasa un registro específico. |
+| Inicio | Registrar vehículo | Registro de vehículo | Devuelve el `Vehiculo` guardado. |
+| Inicio | Seleccionar Gastos | Gastos | No se pasa un registro específico. |
+| Inicio | Seleccionar Recordatorios | Recordatorios | No se pasa un registro específico. |
+| Inicio | Cerrar sesión | Login | El cambio de pantalla es automático al cerrar la sesión. |
+| Registro de vehículo | Buscar modelo | Seleccionar modelo | Marca, año y tipo. Devuelve el modelo elegido. |
+| Mi vehículo | Seleccionar Mantenimiento | Mantenimiento | Id, marca, modelo, placa, año y kilometraje del vehículo. |
+| Mi vehículo | Seleccionar Documentos | Documentos del vehículo | Id del vehículo. |
+| Mi vehículo | Seleccionar Llamados a revisión | Llamados a revisión | Marca, modelo y año. |
+| Gastos | Seleccionar Nuevo gasto | Nuevo gasto | La lista se actualiza sola al guardar. |
+| Gastos | Seleccionar un gasto | Detalle de gasto | El objeto `Gasto` seleccionado. |
+| Recordatorios | Consultar SOAT | Detalle SOAT | Devuelve el `Soat` guardado para revisar si hay que mostrar la alerta. |
 
 ### 14.5 Estado actual y aspectos pendientes
 
-La versión revisada contiene las pantallas principales y permite recorrer varias de ellas. El formulario de gastos permite capturar datos, validar campos y devolver un objeto a la pantalla del listado. Sin embargo, los datos de ejemplo y los nuevos gastos se mantienen actualmente en memoria, por lo que todavía no existe persistencia local mediante SQLite.
+La versión actual guarda la información en Firebase y en el teléfono. Ya funcionan el inicio de sesión, el registro de usuario, los vehículos, los gastos, los mantenimientos, los documentos, el SOAT con su alerta y la consulta de las APIs externas.
 
-También quedan pendientes, entre otros aspectos, completar la validación del inicio de sesión, conectar los accesos que aún no tienen una acción, implementar el almacenamiento local, guardar la preferencia del tema y ampliar las pruebas de la aplicación.
+Quedan pendientes:
 
-La implementación de estas funciones se realizará progresivamente y utilizando los contenidos vistos en clase.
+- Pantalla de perfil del usuario.
+- Recordatorios de tecnomecánica, seguro, cambio de aceite y llantas.
+- Un SOAT por cada vehículo; hoy se guarda uno solo por usuario.
+- Programar la notificación del SOAT para una fecha; hoy aparece cuando el usuario abre la aplicación.
+- Guardar la preferencia del tema claro u oscuro.
+- Registro de combustible.
+- Quitar las carpetas antiguas `lib/ui/` y `lib/widgets/`, que quedaron después de reorganizar el código. Algunas pruebas todavía usan `lib/ui/`.
+- Ampliar las pruebas de la aplicación.
 
 ### 14.6 Integración con APIs externas (NHTSA y Wikipedia)
 
@@ -411,10 +470,10 @@ lib/
 ├── domain/models/            modelo_vehiculo.dart, llamado_revision.dart, imagen_vehiculo.dart
 ├── data/services/            nhtsa_service.dart, wikipedia_service.dart
 ├── data/repositories/        datos_exception.dart, catalogo_repository.dart, llamados_repository.dart, imagenes_repository.dart
-└── ui/
+└── presentation/
     ├── catalogo/             view_models/ y widgets/ (selección de modelo)
     ├── llamados/             view_models/ y widgets/ (lista y detalle)
-    └── vehiculo/             view_models/ y widgets/ (imagen del modelo)
+    └── vehiculos/            view_models/ y widgets/ (imagen del modelo)
 ```
 
 **Manejo de la petición:**
@@ -430,6 +489,76 @@ lib/
 
 **Pruebas:** `test/nhtsa_modelos_test.dart`, `test/nhtsa_repositorios_test.dart`, `test/nhtsa_view_models_test.dart` y `test/imagen_vehiculo_test.dart` prueban la conversión del JSON, el manejo de errores y los ViewModels con servicios y repositorios falsos, sin usar la red.
 
+### 14.7 Almacenamiento de la información
+
+La información se guarda en dos lugares:
+
+- **Firebase (Cloud Firestore):** la base de datos principal, en la nube. Permite ver la misma información desde otro dispositivo.
+- **SQLite:** una copia en el teléfono. Permite consultar y registrar información sin internet.
+
+**Cómo funciona:**
+
+1. Al registrar algo, primero se guarda en el teléfono y queda marcado como "pendiente".
+2. Después se envía a Firebase. Si no hay internet, se envía cuando vuelva la conexión.
+3. Al consultar, se usa la información de Firebase. Si no hay internet, se muestra la copia del teléfono.
+4. Lo que se borra sin internet se anota y se borra en Firebase cuando vuelve la conexión.
+
+En Gastos, los registros que todavía no llegan a Firebase se marcan en la lista como **"(sin enviar)"**.
+
+**Estructura en Firebase:**
+
+Cada usuario tiene su propio espacio, identificado con su id de Firebase (`uid`):
+
+```text
+usuarios/{uid}                          Nombre, correo y fecha de registro
+   ├── vehiculos/{id}                   Vehículos del usuario
+   │      ├── documentos/{id}           Documentos del vehículo
+   │      └── mantenimientos/{id}       Mantenimientos del vehículo
+   ├── gastos/{id}                      Gastos
+   └── documentos/soat                  Datos del SOAT
+```
+
+**Bases de datos en el teléfono (SQLite):**
+
+| Archivo | Tabla | Contenido |
+|---|---|---|
+| `drivewise_vehiculos.db` | `vehiculos` | Vehículos registrados. |
+| `drivewise_gastos.db` | `gastos` | Gastos registrados. |
+| `drivewise_mantenimiento.db` | `mantenimientos` | Mantenimientos y eliminaciones pendientes. |
+| `drivewise_documentos.db` | `documentos` | Documentos y eliminaciones pendientes. |
+| `drivewise_soat.db` | `soat` | Creada, pero la pantalla del SOAT todavía no la usa. |
+
+Cada tabla tiene una columna `pendiente_sincronizacion` que indica si el registro aún no se ha enviado a Firebase.
+
+### 14.8 Recordatorio del SOAT
+
+El usuario registra la fecha de expedición, la fecha de vencimiento, la aseguradora y el número de póliza. Al elegir la fecha de expedición, la de vencimiento se llena con un año después, y se puede cambiar.
+
+Según los días que faltan para el vencimiento, el SOAT queda en uno de estos estados:
+
+| Estado | Condición | Color |
+|---|---|---|
+| Vigente | Faltan más de 30 días. | Verde |
+| Por vencer | Faltan 30 días o menos. | Naranja |
+| Vencido | La fecha ya pasó. | Rojo |
+
+Si el SOAT está **por vencer** o **vencido** y el recordatorio está activado, la aplicación avisa de dos formas:
+
+1. **Ventana de alerta (`AlertDialog`)** dentro de la aplicación, con la fecha y los días que faltan o que han pasado.
+2. **Notificación en la barra del teléfono**, con el paquete `flutter_local_notifications`. Desde Android 13 la aplicación pide permiso para mostrarla la primera vez que se abre.
+
+El aviso se revisa al abrir la aplicación, al entrar a Recordatorios y al guardar el SOAT. El usuario puede desactivarlo desde el formulario del SOAT.
+
+### 14.9 Seguridad de los datos
+
+El acceso a Firebase está protegido con reglas de seguridad, guardadas en el archivo `firestore.rules` del repositorio:
+
+- Sin sesión iniciada no se puede leer ni escribir nada.
+- Cada usuario solo puede ver y modificar la información de su propia carpeta `usuarios/{uid}`.
+- Cualquier ruta que no esté en las reglas queda bloqueada.
+
+Las reglas se aplican en los servidores de Firebase, no en el teléfono, por eso no se pueden saltar cambiando el código de la aplicación. Para que funcionen deben estar publicadas en la consola de Firebase (**Firestore Database → Reglas**). Si no lo están, la aplicación muestra el error `permission-denied` al guardar o consultar.
+
 ## 15. Historial de cambios y referencias
 
 ### 15.1 Historial de cambios
@@ -438,12 +567,16 @@ lib/
 |---|---|---|
 | 1.0 | 2026 | Creación de la documentación inicial del proyecto. |
 | 1.1 | Noviembre de 2026 | Corrección de estructura y formato, actualización de pantallas y navegación, e inclusión directa de los diez mockups en el documento. |
+| 1.2 | Noviembre de 2026 | Actualización del estado de las pantallas, nueva organización del código por capas, almacenamiento en Firebase y SQLite, recordatorio del SOAT y reglas de seguridad. |
 
 ### 15.2 Referencias
 
 - Guía y materiales de la asignatura Programación Móvil (IF2004).
 - Documentación oficial de Flutter: https://docs.flutter.dev/
 - Documentación oficial de Dart: https://dart.dev/guides
+- Documentación de Firebase para Flutter: https://firebase.google.com/docs/flutter/setup
+- Paquete flutter_local_notifications: https://pub.dev/packages/flutter_local_notifications
+- Paquete sqflite: https://pub.dev/packages/sqflite
 
 ### 15.3 Uso de inteligencia artificial
 
