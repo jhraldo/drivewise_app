@@ -22,24 +22,40 @@ La aplicación busca reunir en un solo lugar información como gastos, combustib
 
 - Flutter
 - Dart
+- Firebase (inicio de sesión y base de datos Cloud Firestore)
+- SQLite (copia de la información en el teléfono)
+- Notificaciones locales
+- APIs de NHTSA y Wikipedia
 
 ## Estado del proyecto
 
 Proyecto académico para la asignatura **Programación Móvil (IF2004)**.
 
-En esta primera entrega se presenta el esqueleto navegable de la aplicación y las principales pantallas definidas para el proyecto.
+La aplicación ya guarda la información del usuario en Firebase y mantiene una copia en el teléfono para usarla sin internet.
 
 ## Pantallas principales
 
-- Login
+- Login y registro de usuario
 - Inicio
 - Mi vehículo
-- Detalle SOAT
+- Mantenimiento
+- Documentos del vehículo
+- Llamados a revisión
 - Gastos
 - Nuevo gasto
 - Recordatorios
+- Detalle SOAT
 
-La aplicación permite navegar entre las principales pantallas utilizando la navegación de Flutter.
+## Funciones disponibles
+
+- Crear una cuenta e iniciar sesión con correo y contraseña.
+- Registrar vehículos y elegir el modelo desde un catálogo.
+- Ver la foto del modelo y sus llamados a revisión.
+- Registrar mantenimientos y consultar su historial.
+- Registrar documentos del vehículo con foto o PDF.
+- Registrar gastos y ver el total gastado.
+- Registrar el SOAT y recibir una alerta cuando está por vencer o ya venció.
+- Cambiar entre tema claro y oscuro.
 
 ## Alcance inicial
 
@@ -89,17 +105,16 @@ drivewise_app/
 │   └── presentacion/
 ├── lib/
 │   ├── main.dart
-│   ├── login.dart
-│   ├── mi_vehiculo.dart
-│   ├── detalle_soat.dart
-│   ├── gastos.dart
-│   ├── nuevo_gasto.dart
-│   ├── recordatorios.dart
-│   └── widgets/
+│   ├── data/            Firebase, SQLite, APIs y notificaciones
+│   ├── domain/          Datos principales y acciones de la aplicación
+│   └── presentation/    Pantallas y widgets
 ├── test/
+├── firestore.rules      Reglas de seguridad de Firebase
 ├── pubspec.yaml
 └── README.md
 ```
+
+El detalle de cada carpeta está en el punto 14 del [documento de definición](docs/definicion.md).
 
 ## Capturas y mockups
 
