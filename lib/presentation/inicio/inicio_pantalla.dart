@@ -206,15 +206,18 @@ class _InicioPantallaState extends State<InicioPantalla> {
               );
             }
 
-            if (vm.vehiculos.isEmpty) {
-              return _sinVehiculos(context, theme, colors);
-            }
+            final contenido = vm.vehiculos.isEmpty
+                ? _sinVehiculos(context, theme, colors)
+                : _inicioConVehiculos(context, theme, colors, vm.vehiculos);
 
-            return _inicioConVehiculos(
-              context,
-              theme,
-              colors,
-              vm.vehiculos,
+            if (!vm.desdeElTelefono) return contenido;
+
+            // Sin conexión: se muestra lo último guardado con un aviso.
+            return Column(
+              children: [
+                _avisoSinConexion(colors),
+                Expanded(child: contenido),
+              ],
             );
           },
         ),
@@ -358,6 +361,26 @@ class _InicioPantallaState extends State<InicioPantalla> {
         const SizedBox(height: 22),
         _accesosRapidos(),
       ],
+    );
+  }
+
+  Widget _avisoSinConexion(ColorScheme colors) {
+    return Container(
+      width: double.infinity,
+      color: colors.secondaryContainer,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off, size: 18, color: colors.onSecondaryContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Sin conexión: mostrando los datos guardados en el teléfono.',
+              style: TextStyle(color: colors.onSecondaryContainer),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

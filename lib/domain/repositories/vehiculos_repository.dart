@@ -1,7 +1,8 @@
-import '../entities/vehiculo.dart';
+import '../entities/lista_vehiculos.dart';
 
-// Contrato de vehículos. La implementación concreta vive en data.
+// Contrato de vehículos. Lo cumplen FirestoreVehiculosRepository (nube)
+// y SqliteVehiculoRepository (teléfono): main.dart elige cuál usar.
 abstract interface class VehiculosRepository {
   // Emite la lista de vehículos del usuario cada vez que cambia.
-  Stream<List<Vehiculo>> observar();
+  Stream<ListaVehiculos> observar();
 }

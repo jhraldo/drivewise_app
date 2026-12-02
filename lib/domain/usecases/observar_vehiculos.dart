@@ -1,4 +1,4 @@
-import '../entities/vehiculo.dart';
+import '../entities/lista_vehiculos.dart';
 import '../repositories/vehiculos_repository.dart';
 
 class ObservarVehiculos {
@@ -6,5 +6,5 @@ class ObservarVehiculos {
 
   final VehiculosRepository _repository;
 
-  Stream<List<Vehiculo>> call() => _repository.observar();
+  Stream<ListaVehiculos> call() => _repository.observar();
 }

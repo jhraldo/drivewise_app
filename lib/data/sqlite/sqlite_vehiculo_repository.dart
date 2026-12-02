@@ -1,9 +1,36 @@
+import 'dart:async';
 
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
-class SqliteVehiculoRepository {
+import '../../domain/entities/lista_vehiculos.dart';
+import '../../domain/repositories/vehiculos_repository.dart';
+import '../dtos/vehiculo_dto.dart';
+
+// Fuente local de vehículos. Cumple el mismo contrato que
+// FirestoreVehiculosRepository, por eso main.dart puede usar una u otra.
+class SqliteVehiculoRepository implements VehiculosRepository {
   Database? _database;
+
+  // Avisa a observar() cada vez que cambia la tabla. Es static para que
+  // todas las instancias (Inicio, Mi vehículo) compartan los avisos.
+  static final _cambios = StreamController<void>.broadcast();
+
+  @override
+  Stream<ListaVehiculos> observar() async* {
+    yield await _leer();
+    await for (final _ in _cambios.stream) {
+      yield await _leer();
+    }
+  }
+
+  Future<ListaVehiculos> _leer() async {
+    final filas = await obtenerTodos();
+    return ListaVehiculos(
+      filas.map((fila) => VehiculoDto.desdeFila(fila).aEntidad()).toList(),
+      desdeElTelefono: true,
+    );
+  }
 
   Future<Database> abrir() async {
     if (_database != null) return _database!;
@@ -51,6 +78,7 @@ class SqliteVehiculoRepository {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+    _cambios.add(null);
   }
 
   Future<void> guardarDesdeFirestore(
@@ -66,6 +94,7 @@ class SqliteVehiculoRepository {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+    _cambios.add(null);
   }
 
   Future<List<Map<String, dynamic>>> obtenerTodos() async {
@@ -96,6 +125,7 @@ class SqliteVehiculoRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
+    _cambios.add(null);
   }
 
   Future<void> eliminar(String id) async {
@@ -106,6 +136,7 @@ class SqliteVehiculoRepository {
       where: 'id = ?',
       whereArgs: [id],
     );
+    _cambios.add(null);
   }
 
   Future<void> cerrar() async {
