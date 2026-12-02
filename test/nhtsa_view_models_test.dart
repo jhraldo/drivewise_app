@@ -5,8 +5,8 @@ import 'package:drivewise_app/data/repositories/datos_exception.dart';
 import 'package:drivewise_app/data/repositories/llamados_repository.dart';
 import 'package:drivewise_app/domain/models/llamado_revision.dart';
 import 'package:drivewise_app/domain/models/modelo_vehiculo.dart';
-import 'package:drivewise_app/ui/catalogo/view_models/catalogo_view_model.dart';
-import 'package:drivewise_app/ui/llamados/view_models/llamados_view_model.dart';
+import 'package:drivewise_app/presentation/catalogo/view_models/catalogo_view_model.dart';
+import 'package:drivewise_app/presentation/llamados/view_models/llamados_view_model.dart';
 
 // Repositorios falsos con implements: permiten probar sin red.
 class CatalogoFalso implements CatalogoRepository {

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:drivewise_app/domain/entities/usuario.dart';
-import 'package:drivewise_app/domain/entities/vehiculo.dart';
+import 'package:drivewise_app/domain/entities/lista_vehiculos.dart';
 import 'package:drivewise_app/domain/repositories/cuenta_repository.dart';
 import 'package:drivewise_app/domain/repositories/vehiculos_repository.dart';
 import 'package:drivewise_app/domain/usecases/observar_vehiculos.dart';
@@ -20,7 +20,7 @@ class CuentaFalsa implements CuentaRepository {
 
 class VehiculosFalsos implements VehiculosRepository {
   @override
-  Stream<List<Vehiculo>> observar() => Stream.value(const []);
+  Stream<ListaVehiculos> observar() => Stream.value(const ListaVehiculos([]));
 }
 
 void main() {
