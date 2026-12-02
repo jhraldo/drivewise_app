@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 
@@ -9,6 +10,7 @@ import 'data/firestore/firestore_vehiculos_repository.dart';
 import 'data/services/avisos.dart';
 
 // Dominio
+import 'domain/repositories/vehiculos_repository.dart';
 import 'domain/usecases/observar_vehiculos.dart';
 
 // Presentación
@@ -27,9 +29,18 @@ void main() async {
   // Prepara las notificaciones locales y pide el permiso (Android 13+).
   await iniciarAvisos();
 
+  // Recupera el tema que el usuario eligió la última vez.
+  final temaOscuro = await prefs.getBool('temaOscuro') ?? false;
+  themeNotifier.value = temaOscuro ? ThemeMode.dark : ThemeMode.light;
+
   // Los repositorios se crean una sola vez y se entregan a los ViewModels.
   final cuenta = FirebaseCuentaRepository();
-  final vehiculos = FirestoreVehiculosRepository();
+
+  // Fuente de los vehículos del inicio. Las dos cumplen VehiculosRepository,
+  // así que cambiar de fuente es cambiar solo esta línea:
+  //   FirestoreVehiculosRepository()  -> nube (Firestore)
+  //   SqliteVehiculoRepository()      -> teléfono (SQLite)
+  final VehiculosRepository vehiculos = FirestoreVehiculosRepository();
 
   runApp(
     MainApp(
@@ -45,6 +56,9 @@ final ValueNotifier<ThemeMode> themeNotifier = ValueNotifier<ThemeMode>(
 
 );
 
+// Preferencias locales: el tema se conserva entre aperturas de la app.
+final prefs = SharedPreferencesAsync();
+
 class MainApp extends StatelessWidget {
 
   const MainApp({super.key, required this.cuenta, required this.inicio});
@@ -56,6 +70,8 @@ class MainApp extends StatelessWidget {
   void _cambiarTema(bool temaOscuro) {
 
     themeNotifier.value = temaOscuro ? ThemeMode.dark : ThemeMode.light;
+
+    prefs.setBool('temaOscuro', temaOscuro);
 
   }
 
