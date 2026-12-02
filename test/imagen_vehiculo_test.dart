@@ -6,7 +6,7 @@ import 'package:drivewise_app/data/repositories/imagenes_repository.dart';
 import 'package:drivewise_app/data/services/nhtsa_service.dart';
 import 'package:drivewise_app/data/services/wikipedia_service.dart';
 import 'package:drivewise_app/domain/models/imagen_vehiculo.dart';
-import 'package:drivewise_app/ui/vehiculo/view_models/imagen_vehiculo_view_model.dart';
+import 'package:drivewise_app/presentation/vehiculos/view_models/imagen_vehiculo_view_model.dart';
 
 // Respuesta real (recortada) de /page/summary/Honda_Pilot.
 const Map<String, dynamic> resumenPilot = {
