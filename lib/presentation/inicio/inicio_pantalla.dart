@@ -1,15 +1,24 @@
+
 import 'package:flutter/material.dart';
 
-import '../../data/models/soat.dart';
 import '../../domain/entities/vehiculo.dart';
+import '../../domain/repositories/gastos_repository.dart';
+import '../../domain/repositories/vehiculos_persistencia_repository.dart';
+import '../../domain/repositories/soat_repository.dart';
+
+import '../../data/services/avisos.dart';
+
 import '../gastos/gastos.dart';
 import '../recordatorios/recordatorios.dart';
 import '../vehiculos/mi_vehiculo.dart';
 import 'inicio_view_model.dart';
 
-// Pantalla principal después de iniciar sesión (antes DashboardPage en main.dart).
+// Pantalla principal después de iniciar sesión.
 class InicioPantalla extends StatefulWidget {
   final InicioViewModel viewModel;
+  final GastosRepository gastosRepository;
+  final VehiculosPersistenciaRepository vehiculosRepository;
+  final SoatRepository soatRepository;
   final bool temaOscuro;
   final ValueChanged<bool> onCambiarTema;
   final String nombreUsuario;
@@ -18,6 +27,9 @@ class InicioPantalla extends StatefulWidget {
   const InicioPantalla({
     super.key,
     required this.viewModel,
+    required this.gastosRepository,
+    required this.vehiculosRepository,
+    required this.soatRepository,
     required this.temaOscuro,
     required this.onCambiarTema,
     required this.nombreUsuario,
@@ -37,10 +49,11 @@ class _InicioPantallaState extends State<InicioPantalla> {
 
     vm.cargar();
 
-    // Al abrir el inicio se revisa si el SOAT vence pronto
-    // y, si es así, se muestra la alerta emergente.
+    // Revisar el vencimiento del SOAT al abrir el inicio.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) revisarVencimientoSoat(context);
+      if (mounted) {
+        _revisarVencimientoSoat();
+      }
     });
   }
 
@@ -49,6 +62,51 @@ class _InicioPantallaState extends State<InicioPantalla> {
     // El ViewModel vive en main.dart; aquí solo se deja de escuchar.
     vm.detener();
     super.dispose();
+  }
+
+  // Consultar SOAT mediante el contrato del dominio.
+  Future<void> _revisarVencimientoSoat() async {
+    try {
+      final soat = await widget.soatRepository.obtener();
+
+      if (!mounted || soat == null) return;
+
+      if (!soat.recordatorioActivo ||
+          (!soat.vencido && !soat.porVencer)) {
+        return;
+      }
+
+      final titulo =
+          soat.vencido ? 'SOAT vencido' : 'SOAT próximo a vencer';
+
+      final mensaje = soat.descripcionVencimiento;
+
+      // Enviar notificación local.
+      await avisarSoat(titulo, mensaje);
+
+      if (!mounted) return;
+
+      // Mostrar alerta emergente.
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: Text(titulo),
+            content: Text(mensaje),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('Entendido'),
+              ),
+            ],
+          );
+        },
+      );
+    } catch (_) {
+      // Un error al consultar el SOAT no debe impedir abrir el inicio.
+    }
   }
 
   void _abrir(Widget pantalla) {
@@ -68,9 +126,15 @@ class _InicioPantallaState extends State<InicioPantalla> {
               'Gastos',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
-            subtitle: const Text('Registra y consulta los gastos del vehículo'),
+            subtitle: const Text(
+              'Registra y consulta los gastos del vehículo',
+            ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => _abrir(const GastosPage()),
+            onTap: () => _abrir(
+              GastosPage(
+                repository: widget.gastosRepository,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -83,7 +147,11 @@ class _InicioPantallaState extends State<InicioPantalla> {
             ),
             subtitle: const Text('SOAT y próximos vencimientos'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => _abrir(const RecordatoriosPage()),
+            onTap: () => _abrir(
+              RecordatoriosPage(
+                soatRepository: widget.soatRepository,
+              ),
+            ),
           ),
         ),
       ],
@@ -94,7 +162,9 @@ class _InicioPantallaState extends State<InicioPantalla> {
     final resultado = await Navigator.push<Vehiculo>(
       context,
       MaterialPageRoute(
-        builder: (context) => const RegistroVehiculoPage(),
+        builder: (context) => RegistroVehiculoPage(
+          vehiculosRepository: widget.vehiculosRepository,
+        ),
       ),
     );
 
@@ -103,9 +173,13 @@ class _InicioPantallaState extends State<InicioPantalla> {
       return;
     }
 
-    // Si el vehículo se guardó correctamente,
-    // abrir la pantalla Mi vehículo.
-    _abrir(const MiVehiculoPage());
+    // Abrir Mi vehículo con el repositorio compartido.
+    _abrir(
+      MiVehiculoPage(
+        vehiculosRepository: widget.vehiculosRepository,
+        vehiculoInicial: resultado,
+      ),
+    );
   }
 
   @override
@@ -208,11 +282,16 @@ class _InicioPantallaState extends State<InicioPantalla> {
 
             final contenido = vm.vehiculos.isEmpty
                 ? _sinVehiculos(context, theme, colors)
-                : _inicioConVehiculos(context, theme, colors, vm.vehiculos);
+                : _inicioConVehiculos(
+                    context,
+                    theme,
+                    colors,
+                    vm.vehiculos,
+                  );
 
             if (!vm.desdeElTelefono) return contenido;
 
-            // Sin conexión: se muestra lo último guardado con un aviso.
+            // Sin conexión: mostrar los últimos datos guardados.
             return Column(
               children: [
                 _avisoSinConexion(colors),
@@ -255,7 +334,9 @@ class _InicioPantallaState extends State<InicioPantalla> {
           decoration: BoxDecoration(
             color: theme.cardTheme.color,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: colors.outline.withValues(alpha: 0.5)),
+            border: Border.all(
+              color: colors.outline.withValues(alpha: 0.5),
+            ),
           ),
           child: Column(
             children: [
@@ -350,7 +431,12 @@ class _InicioPantallaState extends State<InicioPantalla> {
         ...vehiculos.map((vehiculo) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 14),
-            child: _tarjetaVehiculo(context, theme, colors, vehiculo),
+            child: _tarjetaVehiculo(
+              context,
+              theme,
+              colors,
+              vehiculo,
+            ),
           );
         }),
         OutlinedButton.icon(
@@ -368,15 +454,24 @@ class _InicioPantallaState extends State<InicioPantalla> {
     return Container(
       width: double.infinity,
       color: colors.secondaryContainer,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 10,
+      ),
       child: Row(
         children: [
-          Icon(Icons.cloud_off, size: 18, color: colors.onSecondaryContainer),
+          Icon(
+            Icons.cloud_off,
+            size: 18,
+            color: colors.onSecondaryContainer,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Sin conexión: mostrando los datos guardados en el teléfono.',
-              style: TextStyle(color: colors.onSecondaryContainer),
+              style: TextStyle(
+                color: colors.onSecondaryContainer,
+              ),
             ),
           ),
         ],
@@ -400,7 +495,11 @@ class _InicioPantallaState extends State<InicioPantalla> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icono, size: 52, color: colors.onSurfaceVariant),
+            Icon(
+              icono,
+              size: 52,
+              color: colors.onSurfaceVariant,
+            ),
             const SizedBox(height: 16),
             Text(
               titulo,
@@ -411,7 +510,9 @@ class _InicioPantallaState extends State<InicioPantalla> {
             Text(
               descripcion,
               textAlign: TextAlign.center,
-              style: TextStyle(color: colors.onSurfaceVariant),
+              style: TextStyle(
+                color: colors.onSurfaceVariant,
+              ),
             ),
             if (accion != null) ...[
               const SizedBox(height: 12),
@@ -470,7 +571,12 @@ class _InicioPantallaState extends State<InicioPantalla> {
     final anio = vehiculo.anio == 0 ? 'Sin año' : '${vehiculo.anio}';
 
     return GestureDetector(
-      onTap: () => _abrir(const MiVehiculoPage()),
+      onTap: () => _abrir(
+        MiVehiculoPage(
+          vehiculosRepository: widget.vehiculosRepository,
+          vehiculoInicial: vehiculo,
+        ),
+      ),
       child: Container(
         decoration: BoxDecoration(
           color: colors.primary,
@@ -604,7 +710,11 @@ class _DatoVehiculo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icono, color: Colors.white.withValues(alpha: 0.90), size: 20),
+        Icon(
+          icono,
+          color: Colors.white.withValues(alpha: 0.90),
+          size: 20,
+        ),
         const SizedBox(width: 9),
         Expanded(
           child: Column(

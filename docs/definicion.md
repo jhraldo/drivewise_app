@@ -8,8 +8,8 @@
 | Asignatura | Programación Móvil (IF2004) |
 | Grupo | 20262-IF2004-PROGRAMACIÓN MÓVIL-G602svg |
 | Integrantes | Jorge Giraldo, Santiago Echeverri y Alejandra Villa |
-| Versión del documento | 1.2 |
-| Fecha de actualización | Noviembre de 2026 |
+| Versión del documento | 1.4 |
+| Fecha de actualización | 3 de diciembre de 2026 |
 
 ## Tabla de contenido
 
@@ -27,7 +27,8 @@
 12. [Mockups de la aplicación](#12-mockups-de-la-aplicación)
 13. [Historias de usuario, caso de uso, restricciones y supuestos](#13-historias-de-usuario-caso-de-uso-restricciones-y-supuestos)
 14. [Arquitectura técnica y navegación implementada](#14-arquitectura-técnica-y-navegación-implementada)
-15. [Historial de cambios y referencias](#15-historial-de-cambios-y-referencias)
+15. [Almacenamiento local, nube y funcionamiento sin conexión](#15-almacenamiento-local-nube-y-funcionamiento-sin-conexión)
+16. [Contribuciones, historial y referencias](#16-contribuciones-historial-y-referencias)
 
 ---
 
@@ -77,61 +78,80 @@ También se identifica al equipo de desarrollo, encargado de construir, probar y
 
 ## 5. Alcance
 
-DriveWise busca permitir el registro y consulta de vehículos, gastos, combustible, mantenimientos, documentos y recordatorios. La aplicación también contempla la consulta del historial relacionado con cada vehículo.
+DriveWise se desarrolla para que cada usuario pueda reunir en un mismo lugar la información más importante de sus vehículos. El alcance incluye el registro y consulta de vehículos, gastos, mantenimientos y documentos, además de la consulta de llamados a revisión y el seguimiento del SOAT.
 
-Para la entrega académica se trabajará sobre las pantallas principales y la navegación de la aplicación, y se avanzará en el almacenamiento local de la información utilizando los contenidos vistos en clase.
+También se trabaja en que la información no dependa por completo de tener internet. Para eso se incorporaron bases de datos SQLite en el teléfono y repositorios que permiten trabajar con datos locales y con Firestore. Esta parte ya está integrada en varios módulos, aunque todavía hay diferencias entre ellos y no se debe considerar que toda la aplicación tenga un modo sin conexión terminado.
 
-El alcance se desarrollará por etapas. Las pantallas que aparecen en los mockups representan la propuesta visual del proyecto; esto no significa que todas sus funciones estén implementadas en la versión actual.
+En la versión que se encuentra en la rama `main` también se incorporaron el cambio de tema claro u oscuro con preferencia guardada, el almacenamiento seguro del token de Firebase y una estructura por capas para separar la interfaz, las reglas del dominio y el acceso a los datos.
 
-No se contemplan para esta primera etapa las compras, los pagos dentro de la aplicación ni la venta de vehículos. Las integraciones con servicios externos dependerán de que se encuentre una API adecuada y viable para el alcance de la asignatura.
+Hay funciones que siguen haciendo parte del alcance esperado, pero que todavía no están terminadas: la pantalla de perfil, el registro independiente de cargas de combustible, los recordatorios adicionales y el manejo de un SOAT por cada vehículo.
+
+Por ahora no se contemplan compras, pagos dentro de la aplicación ni venta de vehículos. Las consultas a servicios externos se limitan a las APIs que ya se integraron para el catálogo de modelos, los llamados a revisión y las imágenes de referencia.
 
 ## 6. Funcionalidades
 
-Las funcionalidades previstas para DriveWise son:
+Desde el inicio se pensó que DriveWise fuera una aplicación sencilla: entrar, registrar el vehículo y encontrar en un solo sitio sus datos, gastos, documentos y mantenimientos. Durante el desarrollo se fueron agregando funciones y algunas ya están listas, mientras que otras siguen pendientes.
 
-- Inicio de sesión.
-- Registro de usuario.
-- Registro y consulta de vehículos.
-- Consulta de la información del vehículo.
-- Registro y consulta de gastos.
-- Registro de combustible.
-- Registro y consulta de mantenimientos.
-- Consulta de documentos del vehículo.
-- Recordatorios de fechas importantes.
-- Consulta del historial del vehículo.
-- Preferencia de tema claro u oscuro.
+**Funciones implementadas en la versión actual:**
 
-En la versión actual ya funcionan el inicio de sesión y el registro de usuario, el registro de vehículos, los gastos, los mantenimientos, los documentos del vehículo, el SOAT con su alerta de vencimiento y la consulta de llamados a revisión. La información se guarda en Firebase y también en el teléfono, para poder consultarla sin internet. El perfil del usuario sigue siendo solo una propuesta visual.
+- Crear una cuenta e iniciar sesión con correo y contraseña.
+- Registrar y consultar vehículos.
+- Buscar modelos en el catálogo de NHTSA y consultar llamados a revisión.
+- Consultar una imagen de referencia del modelo mediante Wikipedia, cuando está disponible.
+- Registrar gastos y consultar el listado y el total gastado.
+- Registrar mantenimientos y consultar el resumen y el historial.
+- Registrar, editar y eliminar documentos del vehículo, con soporte para imágenes y archivos PDF.
+- Registrar los datos del SOAT y consultar su estado de vigencia mediante SQLite y Firestore coordinados.
+- Mostrar una alerta cuando el SOAT está próximo a vencer o ya venció.
+- Cambiar entre tema claro y oscuro y conservar la preferencia al volver a abrir la aplicación.
+- Guardar el token de Firebase en almacenamiento seguro y eliminarlo al cerrar la sesión.
+- Consultar información desde la nube y mantener copias locales en los módulos que cuentan con esa integración.
+
+**Funciones que todavía hacen falta o están incompletas:**
+
+- Una pantalla de perfil donde el usuario pueda consultar y actualizar sus datos.
+- Un registro propio de cargas de combustible. El formulario del vehículo sí guarda el tipo de combustible, pero eso no es lo mismo que llevar un historial de cargas, litros, precio y fecha.
+- Recordatorios para revisión técnico-mecánica, otros seguros, cambio de aceite y llantas.
+- Asociar un registro de SOAT a cada vehículo, en lugar de manejar un único registro por usuario.
+- Programar el aviso del SOAT para que se active en una fecha determinada, incluso cuando el usuario no haya abierto la aplicación.
+- Terminar de validar el comportamiento sin conexión y la sincronización de cambios en todos los módulos.
+
+Esta separación es importante para no presentar como terminado algo que todavía está en desarrollo. La aplicación ya cuenta con varias funciones operativas, pero el alcance completo que se planteó al comienzo aún tiene trabajo pendiente.
 
 ## 7. Requerimientos funcionales
 
-Los siguientes requerimientos describen lo que se espera que permita hacer la aplicación. Su inclusión en esta definición no significa que todos estén terminados.
+La siguiente tabla recoge lo que DriveWise debe permitir hacer y el estado que tiene cada punto en la versión revisada de `main`. Así queda más claro qué se puede probar hoy y qué todavía hace parte de los pendientes.
 
-| ID | Requerimiento funcional |
-|---|---|
-| RF-01 | El usuario podrá ingresar a la aplicación desde la pantalla de inicio de sesión. |
-| RF-02 | El sistema contemplará el registro de un usuario. |
-| RF-03 | El usuario podrá registrar la información de un vehículo. |
-| RF-04 | El usuario podrá consultar la información de sus vehículos. |
-| RF-05 | El usuario podrá registrar gastos asociados a un vehículo. |
-| RF-06 | El usuario podrá consultar los gastos registrados. |
-| RF-07 | El usuario podrá registrar información de combustible. |
-| RF-08 | El usuario podrá registrar y consultar mantenimientos. |
-| RF-09 | El usuario podrá guardar y consultar información de los documentos del vehículo. |
-| RF-10 | El sistema mostrará recordatorios relacionados con fechas importantes. |
-| RF-11 | El usuario podrá consultar el historial de información de su vehículo. |
-| RF-12 | El usuario podrá seleccionar entre el tema claro y el tema oscuro. |
+| ID | Requerimiento funcional | Estado actual |
+|---|---|---|
+| RF-01 | El usuario podrá ingresar a la aplicación desde la pantalla de inicio de sesión. | Implementado con Firebase Authentication. |
+| RF-02 | El usuario podrá crear una cuenta para utilizar la aplicación. | Implementado con correo y contraseña. |
+| RF-03 | El usuario podrá registrar la información de uno o varios vehículos. | Implementado; el formulario guarda primero una copia local y luego intenta enviarla a Firestore. |
+| RF-04 | El usuario podrá consultar la información de sus vehículos. | Implementado. Hay consulta en Firestore y respaldo local en el módulo Mi vehículo; el flujo completo sin conexión todavía requiere pruebas adicionales. |
+| RF-05 | El usuario podrá registrar gastos asociados a su vehículo. | Implementado con Firestore y copia local en SQLite. |
+| RF-06 | El usuario podrá consultar los gastos registrados y el total acumulado. | Implementado. La pantalla escucha los cambios de Firestore y muestra el aviso de datos en caché cuando corresponde. |
+| RF-07 | El usuario podrá registrar y consultar cargas de combustible. | Pendiente. El tipo de combustible se guarda como dato del vehículo, pero no existe todavía un historial independiente de cargas. |
+| RF-08 | El usuario podrá registrar y consultar mantenimientos realizados o pendientes. | Implementado con SQLite y Firestore mediante un coordinador de repositorios. Falta ampliar las pruebas del funcionamiento sin conexión. |
+| RF-09 | El usuario podrá guardar, consultar, editar y eliminar documentos del vehículo. | Implementado con SQLite y Firestore; permite adjuntar imágenes y PDF. |
+| RF-10 | El sistema mostrará recordatorios relacionados con fechas importantes. | Parcial. El recordatorio del SOAT está implementado; los demás aparecen como próximos. |
+| RF-11 | El usuario podrá consultar el historial de información de su vehículo. | Parcial. Hay historial de gastos y mantenimientos, pero no un historial general que reúna todos los eventos del vehículo. |
+| RF-12 | El usuario podrá seleccionar entre el tema claro y el tema oscuro. | Implementado. La preferencia queda guardada en el dispositivo. |
+| RF-13 | El usuario podrá consultar y actualizar la información de su perfil. | Pendiente. Por ahora existe el diseño de referencia, pero no una pantalla funcional. |
+| RF-14 | El usuario podrá registrar el SOAT de cada vehículo. | Parcial. El módulo ya utiliza SQLite y Firestore mediante un coordinador, pero la pantalla todavía no completa la gestión independiente por vehículo. |
 
 ## 8. Requerimientos no funcionales
 
 | ID | Requerimiento no funcional |
 |---|---|
-| RNF-01 | La aplicación debe ser sencilla de utilizar. |
-| RNF-02 | La navegación entre las pantallas debe ser clara y coherente. |
+| RNF-01 | La aplicación debe ser sencilla de utilizar y sus opciones principales deben ser fáciles de encontrar. |
+| RNF-02 | La navegación entre pantallas debe ser clara y mantener una presentación coherente. |
 | RNF-03 | La aplicación debe desarrollarse utilizando Flutter y Dart. |
-| RNF-04 | La información debe presentarse de forma organizada y legible. |
+| RNF-04 | La información debe presentarse de forma organizada y legible en los dispositivos compatibles. |
 | RNF-05 | Los formularios deben validar los datos obligatorios antes de aceptar un registro. |
-| RNF-06 | La información que se implemente con persistencia local debe mantenerse disponible al cerrar y volver a abrir la aplicación. |
+| RNF-06 | Los datos que cuenten con persistencia local deben mantenerse disponibles al cerrar y volver a abrir la aplicación. |
+| RNF-07 | La aplicación debe separar la información de cada usuario y proteger las operaciones en la base de datos en la nube mediante las reglas de Firestore. |
+| RNF-08 | Las preferencias visuales, como el tema claro u oscuro, deben conservarse entre aperturas de la aplicación. |
+| RNF-09 | Los módulos que ofrecen trabajo sin conexión deben conservar los cambios locales pendientes y permitir su sincronización posterior. Este comportamiento se encuentra implementado de forma parcial y se debe seguir validando. |
 
 ## 9. Reglas de negocio
 
@@ -154,10 +174,11 @@ La información de DriveWise se organiza alrededor del vehículo. Un usuario pue
 | Usuario | Persona que utiliza la aplicación. | Puede tener uno o varios vehículos. |
 | Vehículo | Información básica del vehículo del usuario. | Se relaciona con gastos, combustible, mantenimientos, documentos y recordatorios. |
 | Gasto | Registro de un gasto realizado en el vehículo. | Pertenece a un vehículo. |
-| Combustible | Registro de consumo o carga de combustible. | Pertenece a un vehículo. |
+| Combustible | Registro previsto para guardar cargas, cantidad, valor y fecha. | Pertenece a un vehículo; el historial de cargas todavía no está implementado. |
 | Mantenimiento | Registro de un mantenimiento realizado o pendiente. | Pertenece a un vehículo. |
 | Documento | Información de documentos del vehículo y sus fechas. | Pertenece a un vehículo. |
 | Recordatorio | Información de una fecha o actividad que el usuario debe tener presente. | Se relaciona con un vehículo. |
+| SOAT | Datos de la póliza y sus fechas de expedición y vencimiento. | La entidad y los repositorios contemplan `vehiculoId`, pero la pantalla actual utiliza la consulta general; la gestión completa e independiente por vehículo está pendiente. |
 
 Relación general de las entidades:
 
@@ -188,11 +209,11 @@ Este modelo representa la organización conceptual de la información del proyec
 | P-01 | Inicio de sesión | Permite ingresar a la aplicación. | Funcional. Valida el correo y la contraseña con Firebase. |
 | P-02 | Registro de usuario | Permite crear los datos de un usuario. | Funcional. Está en la misma pantalla del inicio de sesión y crea la cuenta en Firebase. |
 | P-03 | Dashboard o Inicio | Muestra un resumen y accesos a las secciones principales. | Funcional. Muestra los vehículos del usuario y accesos a Gastos y Recordatorios. |
-| P-04 | Mi vehículo | Muestra información general del vehículo. | Funcional. Registra vehículos, muestra la foto del modelo y los llamados a revisión. |
-| P-05 | Mantenimiento | Presenta información de mantenimientos, próximos e historial. | Funcional. Registra mantenimientos y los muestra en resumen e historial. |
+| P-04 | Mi vehículo | Muestra información general del vehículo. | Funcional. Registra y consulta vehículos, muestra la foto del modelo y los llamados a revisión. Tiene respaldo local en SQLite y recuperación local cuando falla la consulta en Firestore; falta validar y completar el ciclo de sincronización. |
+| P-05 | Mantenimiento | Presenta información de mantenimientos, próximos e historial. | Funcional. Guarda primero en SQLite y utiliza un coordinador para sincronizar con Firestore; si no hay conexión, consulta la información local. Falta ampliar las pruebas de recuperación y sincronización. |
 | P-06 | Nuevo gasto | Permite ingresar la información de un gasto. | Funcional. Valida los datos y guarda el gasto. |
-| P-07 | Gastos | Muestra los gastos registrados. | Funcional. Lista los gastos guardados y el total gastado. |
-| P-08 | Recordatorios | Muestra recordatorios del vehículo. | Funcional para el SOAT. Los demás recordatorios aparecen como "Próximamente". |
+| P-07 | Gastos | Muestra los gastos registrados. | Funcional. Lista los gastos y el total. Escucha Firestore, muestra datos en caché y mantiene una copia en SQLite. |
+| P-08 | Recordatorios | Muestra recordatorios del vehículo. | Parcial. Funciona el recordatorio del SOAT; los demás aparecen como "Próximamente". |
 | P-09 | Detalle SOAT | Muestra información relacionada con el SOAT. | Funcional. Formulario para registrar las fechas y los datos del SOAT. |
 | P-10 | Perfil | Presenta la información del usuario. | Mockup de referencia; no implementada como pantalla funcional. |
 
@@ -342,20 +363,24 @@ El usuario ingresa a la aplicación y accede al Dashboard. Desde allí puede con
 
 DriveWise está desarrollado con Flutter y Dart. La interfaz utiliza los componentes de Material de Flutter.
 
-La versión de SDK declarada en el proyecto es Dart `^3.12.2`.
+El proyecto utiliza Flutter y Dart. En el entorno donde se revisó esta versión se trabajó con Flutter 3.44.9 y Dart 3.12.2. En `pubspec.yaml` se declara la restricción de SDK `^3.12.2`.
 
-Paquetes principales:
+Los paquetes principales que aparecen en el archivo `pubspec.yaml` son:
 
-| Paquete | Para qué se usa |
-|---|---|
-| `firebase_core` | Conectar la aplicación con el proyecto de Firebase. |
-| `firebase_auth` | Iniciar sesión y crear cuentas con correo y contraseña. |
-| `cloud_firestore` | Guardar y consultar la información en la nube. |
-| `sqflite` | Guardar una copia de la información en el teléfono. |
-| `flutter_local_notifications` | Mostrar el aviso de vencimiento del SOAT en la barra del teléfono. |
-| `http` | Consultar las APIs de NHTSA y Wikipedia. |
-| `file_picker` e `image_picker` | Adjuntar un PDF o una foto a un documento. |
-| `syncfusion_flutter_pdfviewer` | Ver los PDF adjuntos dentro de la aplicación. |
+| Paquete | Versión declarada | Para qué se usa |
+|---|---:|---|
+| `firebase_core` | 5.1.0 | Inicializar Firebase en la aplicación. |
+| `firebase_auth` | 7.0.1 | Crear cuentas e iniciar sesión con correo y contraseña. |
+| `cloud_firestore` | 7.1.0 | Guardar y consultar información en la nube. |
+| `sqflite` | 2.4.2+1 | Guardar información en una base de datos SQLite local. |
+| `shared_preferences` | 2.5.5 | Conservar preferencias no sensibles, como el tema elegido. |
+| `flutter_secure_storage` | 11.2.0 | Guardar el token de Firebase en el almacenamiento seguro del dispositivo. |
+| `flutter_local_notifications` | 22.3.3 | Mostrar notificaciones locales, como el aviso del SOAT. |
+| `http` | 1.6.0 | Consultar las APIs de NHTSA y Wikipedia. |
+| `file_picker` | 13.3.3 | Seleccionar archivos desde el dispositivo. |
+| `image_picker` | 1.2.4 | Seleccionar imágenes. |
+| `syncfusion_flutter_pdfviewer` | 35.1.43 | Visualizar documentos PDF dentro de la aplicación. |
+| `sqflite_common_ffi_web` | 1.2.2 | Permitir el uso de SQLite en la versión web. |
 
 ### 14.2 Estructura actual del código
 
@@ -372,14 +397,19 @@ lib/
 ├── data/
 │   ├── dtos/                   Conversión del vehículo para Firestore y SQLite
 │   ├── firestore/              Lectura y escritura en Firebase
+│   │   └── firestore_soat_repository.dart
 │   ├── sqlite/                 Lectura y escritura en el teléfono
-│   ├── models/                 Modelos de SOAT y mantenimiento
+│   │   └── sqlite_soat_repository.dart
+│   ├── models/                 Modelos de datos
+│   │   └── soat.dart
 │   ├── repositories/           Catálogo, llamados, imágenes y coordinadores
+│   │   └── soat_repository_coordinador.dart
 │   └── services/               APIs externas, notificaciones y archivos
 ├── domain/
-│   ├── entities/               Vehículo, usuario y documento
+│   ├── entities/               Vehículo, usuario, documento y soat.dart
 │   ├── models/                 Modelo de vehículo, llamado a revisión e imagen
-│   ├── repositories/           Contratos que la capa data debe cumplir
+│   ├── repositories/           Contratos
+│   │   └── soat_repository.dart
 │   └── usecases/               Acciones: observar vehículos, guardar documento, etc.
 └── presentation/
     ├── auth/                   Inicio de sesión y registro
@@ -399,22 +429,36 @@ lib/
 
 | Archivo | Responsabilidad |
 |---|---|
-| `main.dart` | Inicia Firebase y las notificaciones, configura el tema y decide si mostrar el inicio de sesión o la pantalla de inicio. |
+| `main.dart` | Inicia Firebase y las notificaciones, configura el tema, decide la pantalla inicial y construye e inyecta `SoatRepositoryCoordinador` con sus implementaciones SQLite y Firestore. |
 | `presentation/auth/login.dart` | Inicio de sesión y creación de cuenta con Firebase. |
 | `presentation/cuenta/cuenta_view_model.dart` | Indica si hay una sesión iniciada y permite cerrarla. |
-| `presentation/inicio/inicio_pantalla.dart` | Pantalla de inicio: lista de vehículos y accesos a Gastos y Recordatorios. Al abrirse revisa el vencimiento del SOAT. |
+| `presentation/inicio/inicio_pantalla.dart` | Pantalla de inicio: lista de vehículos y accesos a Gastos y Recordatorios. Recibe `SoatRepository` y revisa el vencimiento del SOAT. |
 | `presentation/inicio/inicio_view_model.dart` | Consulta los vehículos del usuario para la pantalla de inicio. |
 | `presentation/vehiculos/mi_vehiculo.dart` | Información del vehículo, formulario de registro y accesos a mantenimiento, documentos y llamados a revisión. |
 | `presentation/mantenimiento/mantenimiento.dart` | Registro de mantenimientos, resumen, próximos e historial. |
 | `presentation/documentos/documentos_page.dart` | Registro, edición y eliminación de documentos, con foto o PDF adjunto. |
-| `presentation/documentos/detalle_soat.dart` | Formulario para registrar o modificar el SOAT. |
+| `presentation/documentos/detalle_soat.dart` | Formulario para registrar o modificar el SOAT. Recibe `SoatRepository` y no accede directamente a Firebase. Recibe `SoatRepository` y no accede directamente a Firebase. |
 | `presentation/gastos/gastos.dart` | Lista de gastos guardados y total gastado. |
 | `presentation/gastos/nuevo_gasto.dart` | Formulario de nuevo gasto con sus validaciones. |
 | `presentation/gastos/detalle_gasto.dart` | Detalle de un gasto. |
-| `presentation/recordatorios/recordatorios.dart` | Tarjeta del SOAT con su estado y demás recordatorios. |
-| `data/models/soat.dart` | Datos del SOAT, cálculo de días para vencer y alerta emergente. |
-| `data/services/avisos.dart` | Notificación local del vencimiento del SOAT. |
-| `data/repositories/*_coordinador.dart` | Deciden cuándo usar Firebase y cuándo SQLite para documentos y mantenimientos. |
+| `presentation/recordatorios/recordatorios.dart` | Tarjeta del SOAT con su estado y demás recordatorios. Recibe `SoatRepository`. |
+| `data/models/soat.dart` | Convierte la entidad SOAT a los formatos de Firestore y SQLite y viceversa. |
+
+Los archivos del módulo SOAT tienen responsabilidades separadas:
+
+- `domain/entities/soat.dart`: entidad de dominio con los datos y reglas de negocio, incluidos los días para vencer, el estado de vigencia y su descripción.
+- `domain/repositories/soat_repository.dart`: contrato con las operaciones de consulta, guardado y eliminación.
+- `data/models/soat.dart`: conversión entre la entidad y los formatos de Firestore y SQLite.
+- `data/firestore/firestore_soat_repository.dart`: implementación del contrato mediante Firestore.
+- `data/sqlite/sqlite_soat_repository.dart`: implementación del contrato mediante SQLite.
+- `data/repositories/soat_repository_coordinador.dart`: coordina las implementaciones local y remota.
+- `presentation/documentos/detalle_soat.dart` y `presentation/recordatorios/recordatorios.dart`: reciben el contrato del repositorio; no necesitan acceder directamente a Firebase.
+
+| `data/services/avisos.dart` | Gestiona la notificación local del vencimiento del SOAT. |
+| `data/repositories/soat_repository_coordinador.dart` y otros coordinadores | Coordinan las operaciones locales y remotas de SOAT, documentos y mantenimientos. |
+| `data/sqlite/sqlite_vehiculo_repository.dart` | Implementación local de `VehiculosRepository`, utilizada como fuente alternativa de vehículos. |
+| `data/firestore/firestore_vehiculos_repository.dart` | Consulta los vehículos del usuario en Firestore y expone los cambios mediante un `Stream`. |
+| `data/firestore/firebase_cuenta_repository.dart` | Observa la sesión de Firebase, obtiene los datos básicos del usuario y gestiona el token guardado en almacenamiento seguro. |
 
 ### 14.4 Navegación y paso de información
 
@@ -438,18 +482,35 @@ La navegación entre pantallas se realiza principalmente con `Navigator.push` y 
 
 ### 14.5 Estado actual y aspectos pendientes
 
-La versión actual guarda la información en Firebase y en el teléfono. Ya funcionan el inicio de sesión, el registro de usuario, los vehículos, los gastos, los mantenimientos, los documentos, el SOAT con su alerta y la consulta de las APIs externas.
+La versión actual de DriveWise ya tiene varias funciones conectadas a servicios reales y a bases de datos. No se trata solamente de pantallas de muestra: el usuario puede crear su cuenta, registrar información y consultar sus datos. Sin embargo, todavía hay partes del alcance que no se han terminado.
 
-Quedan pendientes:
+**Implementado en la versión actual:**
 
-- Pantalla de perfil del usuario.
-- Recordatorios de tecnomecánica, seguro, cambio de aceite y llantas.
-- Un SOAT por cada vehículo; hoy se guarda uno solo por usuario.
-- Programar la notificación del SOAT para una fecha; hoy aparece cuando el usuario abre la aplicación.
-- Guardar la preferencia del tema claro u oscuro.
-- Registro de combustible.
-- Quitar las carpetas antiguas `lib/ui/` y `lib/widgets/`, que quedaron después de reorganizar el código. Algunas pruebas todavía usan `lib/ui/`.
-- Ampliar las pruebas de la aplicación.
+- Inicio de sesión y registro de usuarios con Firebase Authentication.
+- Registro y consulta de vehículos.
+- Catálogo de modelos, llamados a revisión e imagen de referencia mediante NHTSA y Wikipedia.
+- Registro y consulta de gastos.
+- Registro y consulta de mantenimientos.
+- Registro, edición, consulta y eliminación de documentos, con soporte para imágenes y PDF.
+- Registro del SOAT y alerta cuando está próximo a vencer o vencido.
+- Preferencia de tema claro u oscuro guardada en el dispositivo.
+- Almacenamiento del token de Firebase mediante `flutter_secure_storage` y eliminación al cerrar la sesión.
+- Repositorios SQLite y Firestore para distintos módulos, con coordinadores de sincronización en documentos, mantenimientos y SOAT.
+- Inyección del contrato `SoatRepository` desde `main.dart` hasta las pantallas de Inicio, Recordatorios y Detalle SOAT.
+- Contrato `VehiculosRepository` con implementaciones para Firestore y SQLite. La fuente que utiliza el inicio se selecciona desde `main.dart`.
+
+**Pendiente o por completar:**
+
+- Pantalla funcional para consultar y actualizar el perfil del usuario.
+- Registro de cargas de combustible con cantidad, precio, fecha y consulta de historial.
+- Recordatorios para revisión técnico-mecánica, otros seguros, cambio de aceite y llantas.
+- Manejo de un SOAT independiente para cada vehículo.
+- Programación de notificaciones del SOAT para una fecha determinada, sin depender de abrir la aplicación.
+- Terminar de validar el funcionamiento sin conexión y la sincronización de vehículos y mantenimientos en distintos escenarios.
+- Revisar el aislamiento de los datos locales por usuario. La tabla SQLite de vehículos que está en esta versión no tiene una columna `uid`, por lo que se debe validar el comportamiento cuando más de una cuenta utiliza el mismo dispositivo.
+- Aumentar la cobertura de pruebas automatizadas para persistencia, sincronización y recuperación después de una pérdida de conexión.
+
+El detalle de qué hace cada módulo cuando no hay internet está explicado en el punto 15. Es importante tener presente que la persistencia local está integrada, pero el comportamiento no es idéntico en todos los módulos.
 
 ### 14.6 Integración con APIs externas (NHTSA y Wikipedia)
 
@@ -491,44 +552,11 @@ lib/
 
 ### 14.7 Almacenamiento de la información
 
-La información se guarda en dos lugares:
+DriveWise combina Firebase Cloud Firestore y SQLite. Firestore permite mantener la información en la nube asociada a la cuenta del usuario, mientras que SQLite guarda copias locales en el dispositivo. La manera en que cada módulo utiliza estos dos medios no es exactamente la misma.
 
-- **Firebase (Cloud Firestore):** la base de datos principal, en la nube. Permite ver la misma información desde otro dispositivo.
-- **SQLite:** una copia en el teléfono. Permite consultar y registrar información sin internet.
+Los módulos de documentos, mantenimientos y SOAT cuentan con coordinadores que guardan primero en SQLite y luego intentan sincronizar con Firestore. El registro de vehículos también conserva una copia local y deja marcados los cambios pendientes cuando no logra enviarlos a la nube. Gastos escucha los cambios de Firestore y mantiene una copia en SQLite, mientras que la pantalla también aprovecha la caché de Firestore.
 
-**Cómo funciona:**
-
-1. Al registrar algo, primero se guarda en el teléfono y queda marcado como "pendiente".
-2. Después se envía a Firebase. Si no hay internet, se envía cuando vuelva la conexión.
-3. Al consultar, se usa la información de Firebase. Si no hay internet, se muestra la copia del teléfono.
-4. Lo que se borra sin internet se anota y se borra en Firebase cuando vuelve la conexión.
-
-En Gastos, los registros que todavía no llegan a Firebase se marcan en la lista como **"(sin enviar)"**.
-
-**Estructura en Firebase:**
-
-Cada usuario tiene su propio espacio, identificado con su id de Firebase (`uid`):
-
-```text
-usuarios/{uid}                          Nombre, correo y fecha de registro
-   ├── vehiculos/{id}                   Vehículos del usuario
-   │      ├── documentos/{id}           Documentos del vehículo
-   │      └── mantenimientos/{id}       Mantenimientos del vehículo
-   ├── gastos/{id}                      Gastos
-   └── documentos/soat                  Datos del SOAT
-```
-
-**Bases de datos en el teléfono (SQLite):**
-
-| Archivo | Tabla | Contenido |
-|---|---|---|
-| `drivewise_vehiculos.db` | `vehiculos` | Vehículos registrados. |
-| `drivewise_gastos.db` | `gastos` | Gastos registrados. |
-| `drivewise_mantenimiento.db` | `mantenimientos` | Mantenimientos y eliminaciones pendientes. |
-| `drivewise_documentos.db` | `documentos` | Documentos y eliminaciones pendientes. |
-| `drivewise_soat.db` | `soat` | Creada, pero la pantalla del SOAT todavía no la usa. |
-
-Cada tabla tiene una columna `pendiente_sincronizacion` que indica si el registro aún no se ha enviado a Firebase.
+La estructura de las bases de datos, los archivos utilizados, el comportamiento de cada módulo y las limitaciones que todavía se deben resolver están descritos con más detalle en el [punto 15](#15-almacenamiento-local-nube-y-funcionamiento-sin-conexión).
 
 ### 14.8 Recordatorio del SOAT
 
@@ -547,39 +575,192 @@ Si el SOAT está **por vencer** o **vencido** y el recordatorio está activado, 
 1. **Ventana de alerta (`AlertDialog`)** dentro de la aplicación, con la fecha y los días que faltan o que han pasado.
 2. **Notificación en la barra del teléfono**, con el paquete `flutter_local_notifications`. Desde Android 13 la aplicación pide permiso para mostrarla la primera vez que se abre.
 
-El aviso se revisa al abrir la aplicación, al entrar a Recordatorios y al guardar el SOAT. El usuario puede desactivarlo desde el formulario del SOAT.
+El aviso se revisa al abrir la aplicación, al entrar a Recordatorios y al guardar el SOAT. Esto no equivale a una programación persistente que garantice la notificación en la fecha de vencimiento cuando la aplicación no se haya abierto. El usuario puede desactivarlo desde el formulario del SOAT.
 
 ### 14.9 Seguridad de los datos
 
-El acceso a Firebase está protegido con reglas de seguridad, guardadas en el archivo `firestore.rules` del repositorio:
+El acceso a Firebase debe estar protegido mediante reglas de seguridad de Firestore. El archivo `firestore.rules` del repositorio debe revisarse y publicarse en el proyecto Firebase para confirmar las reglas efectivamente aplicadas:
 
 - Sin sesión iniciada no se puede leer ni escribir nada.
 - Cada usuario solo puede ver y modificar la información de su propia carpeta `usuarios/{uid}`.
 - Cualquier ruta que no esté en las reglas queda bloqueada.
 
-Las reglas se aplican en los servidores de Firebase, no en el teléfono, por eso no se pueden saltar cambiando el código de la aplicación. Para que funcionen deben estar publicadas en la consola de Firebase (**Firestore Database → Reglas**). Si no lo están, la aplicación muestra el error `permission-denied` al guardar o consultar.
+Las reglas se aplican en los servidores de Firebase, no en el teléfono. La existencia de un archivo local `firestore.rules` no demuestra por sí sola que esté desplegado. Para que protejan la base de datos deben publicarse en la consola de Firebase (**Firestore Database → Reglas**).
 
-## 15. Historial de cambios y referencias
+El repositorio incluye archivos de configuración del cliente, como `firebase_options.dart` y `google-services.json`, que son necesarios para conectar la aplicación con el proyecto de Firebase. Estos archivos no deben confundirse con una clave privada de administración. No se deben subir al repositorio claves de cuentas de servicio, contraseñas, tokens privados ni otros secretos.
 
-### 15.1 Historial de cambios
+Además, `FirebaseCuentaRepository` utiliza `flutter_secure_storage` para guardar el token de identificación de Firebase cuando hay una sesión activa y eliminarlo al cerrar sesión. La autenticación y la persistencia normal de la sesión siguen estando a cargo de Firebase Authentication; guardar el token en el almacenamiento seguro no significa que la aplicación haya creado un sistema de autenticación diferente. La preferencia del tema se almacena con `shared_preferences`, porque no es un dato secreto. Ninguna contraseña debe guardarse en preferencias locales ni en texto plano.
+
+## 15. Almacenamiento local, nube y funcionamiento sin conexión
+
+Uno de los objetivos de DriveWise es que el usuario pueda consultar la información de su vehículo sin depender todo el tiempo de una conexión a internet. Para avanzar en ese punto se incorporaron dos formas de almacenamiento: Firebase Cloud Firestore para la información en la nube y SQLite para guardar datos dentro del teléfono.
+
+La idea es que el usuario trabaje con la aplicación normalmente, que los datos no se pierdan si se queda sin conexión y que los cambios locales puedan enviarse a Firestore cuando vuelva a tener internet. Esta idea ya está desarrollada en varios módulos, pero todavía no se comporta igual en toda la aplicación. Por eso se explica por separado lo que hace cada uno.
+
+### 15.1 Almacenamiento en la nube: Firebase Cloud Firestore
+
+Firestore guarda la información asociada a la cuenta que inició sesión. Para separar los datos, se utiliza el identificador de Firebase Authentication (`uid`) y cada usuario trabaja dentro de su propia ruta.
+
+La estructura general utilizada por la aplicación es la siguiente:
+
+```text
+usuarios/{uid}
+   ├── vehiculos/{vehiculoId}
+   │      ├── documentos/{documentoId}
+   │      └── mantenimientos/{mantenimientoId}
+   ├── gastos/{gastoId}
+   └── documentos/soat
+```
+
+El perfil del usuario se guarda en el documento `usuarios/{uid}`. Los vehículos, documentos, mantenimientos y gastos se guardan en las subcolecciones que corresponden. En la versión actual, los datos del SOAT se guardan en `usuarios/{uid}/documentos/soat`; esta estructura explica por qué todavía está pendiente manejar un SOAT independiente por cada vehículo.
+
+El acceso a los documentos de Firestore se controla mediante las reglas del archivo `firestore.rules`. La regla general es que una sesión solo pueda leer y escribir los datos cuyo `uid` coincida con el usuario autenticado. Las reglas deben estar publicadas en el proyecto de Firebase para que se apliquen realmente.
+
+### 15.2 Almacenamiento local: SQLite
+
+SQLite permite guardar una copia de la información directamente en el dispositivo. Así los módulos que ya tienen esta integración pueden recuperar datos sin tener que consultar siempre la nube.
+
+Los repositorios locales que existen en el proyecto son:
+
+| Archivo de base de datos | Tabla principal | Uso actual |
+|---|---|---|
+| `drivewise_vehiculos.db` | `vehiculos` | Guarda los vehículos y un indicador para identificar registros pendientes de sincronización. |
+| `drivewise_gastos.db` | `gastos` | Mantiene una copia local de los gastos recibidos desde Firestore y utiliza un indicador para distinguir escrituras pendientes. |
+| `drivewise_mantenimiento.db` | `mantenimientos` | Guarda mantenimientos, cambios pendientes y una tabla para registrar eliminaciones pendientes. |
+| `drivewise_documentos.db` | `documentos` | Guarda documentos, datos de sus archivos y operaciones de eliminación pendientes. |
+| `drivewise_soat.db` | `soat` | La pantalla recibe el contrato `SoatRepository`; el coordinador guarda primero en SQLite e intenta sincronizar con Firestore. |
+
+En las tablas que manejan sincronización se utiliza el campo `pendiente_sincronizacion`. Cuando el dato se guarda localmente y todavía no se ha confirmado en Firestore, ese campo permite identificarlo para intentar enviarlo después. En documentos y mantenimientos también se guardan las eliminaciones que no se pudieron realizar en la nube.
+
+### 15.3 Qué ocurre en cada módulo cuando no hay conexión
+
+Aunque la aplicación utiliza tanto Firestore como SQLite, no todos los módulos siguen el mismo recorrido. Este es el comportamiento que se observa en el código de la rama `main`:
+
+| Módulo | Qué hace actualmente | Qué falta validar o completar |
+|---|---|---|
+| Vehículos | En `MiVehiculoPage`, al registrar un vehículo primero se guarda en SQLite y luego se intenta enviar a Firestore. Si falla el envío, queda marcado como pendiente. Al consultar, se intenta leer Firestore y se agregan los registros locales pendientes; si la consulta falla, se recupera la lista desde SQLite. | La pantalla de inicio usa `FirestoreVehiculosRepository` como fuente principal y muestra cuando Firestore entrega datos desde su caché. Existe también `SqliteVehiculoRepository` como fuente alternativa, pero no hay un cambio automático y global de fuente. Se debe completar y probar la sincronización de pendientes al recuperar la conexión. |
+| Mantenimientos | `MantenimientoRepositoryCoordinador` guarda primero en SQLite. Después intenta guardar en Firestore; si no puede, conserva el registro como pendiente. Al consultar de nuevo, intenta sincronizar registros y eliminaciones pendientes y luego actualiza la copia local. Si Firestore falla, devuelve los datos de SQLite. | Hace falta probar de forma sistemática la pérdida de conexión durante altas, consultas y eliminaciones, y verificar la recuperación posterior. |
+| Documentos | `DocumentoRepositoryCoordinador` guarda y modifica primero en SQLite. Luego intenta sincronizar con Firestore. Si la operación falla, mantiene el cambio pendiente. Cuando se vuelve a consultar el módulo, intenta enviar altas, modificaciones y eliminaciones pendientes. | Se deben ampliar las pruebas con archivos adjuntos, pérdida de conexión y recuperación. También conviene comprobar que no se sobrescriban archivos locales con datos de la nube. |
+| Gastos | La pantalla escucha los cambios de Firestore, muestra un aviso cuando los datos provienen de la caché y copia los registros recibidos a SQLite. | La pantalla se alimenta del flujo de Firestore; la copia SQLite no funciona todavía como una fuente alternativa completa para recuperar la lista si ese flujo falla. Se debe completar y validar ese recorrido. |
+| SOAT | La pantalla consulta y guarda mediante `SoatRepository`. El coordinador consulta Firestore con respaldo local según el resultado y guarda primero en SQLite antes de intentar la sincronización remota. | La pantalla recibe `SoatRepository`; el coordinador guarda primero en SQLite e intenta sincronizar con Firestore. Si falla la escritura remota, conserva el registro local pendiente. Las eliminaciones no quedan encoladas cuando falla Firestore, por lo que el módulo no tiene funcionamiento offline completo. |
+| Sesión y preferencias | Firebase Authentication administra la sesión. `shared_preferences` conserva la preferencia de tema y `flutter_secure_storage` almacena el token de Firebase. | La autenticación inicial y el registro siguen dependiendo de Firebase. El almacenamiento seguro del token no reemplaza el mecanismo de sesión de Firebase. |
+
+### 15.4 Repositorios y separación de responsabilidades
+
+Para evitar que la interfaz tenga que conocer todos los detalles de la base de datos, se incorporaron repositorios. En el caso de los vehículos, el contrato `VehiculosRepository` define cómo observar la lista, y existen dos implementaciones: `FirestoreVehiculosRepository` y `SqliteVehiculoRepository`. Por eso, en `main.dart` se puede escoger cuál de las dos fuentes utiliza el inicio.
+
+En documentos y mantenimientos se utiliza un coordinador que recibe los repositorios de Firestore y SQLite. La pantalla trabaja con el coordinador y este decide cómo guardar, consultar o eliminar la información. Esto ayuda a que la interfaz no tenga que manejar directamente la sincronización.
+
+La arquitectura permite seguir ampliando el proyecto sin tener que reescribir cada pantalla cuando se cambia la forma de guardar los datos. Sin embargo, todavía quedan pantallas, como Mi vehículo y Gastos, que realizan algunas operaciones directamente con Firebase. Por eso la separación de capas es un avance, pero no está aplicada de manera uniforme en toda la aplicación.
+
+### 15.5 Límites actuales del modo sin conexión
+
+En esta versión se puede hablar de persistencia local y de funcionamiento sin conexión parcial, pero no de un modo offline completo para toda la aplicación. Todavía hay algunas limitaciones que se deben tener presentes:
+
+- La sincronización depende del módulo: en vehículos se intenta después del registro; en documentos y mantenimientos se revisan operaciones pendientes cuando se vuelve a consultar la información; en gastos la pantalla sigue el flujo de Firestore y mantiene una copia local. No existe todavía un proceso central que revise permanentemente todos los cambios pendientes.
+- Algunos módulos utilizan SQLite como respaldo y otros se apoyan principalmente en la caché que administra Firestore.
+- El repositorio SQLite de vehículos tiene una tabla que no guarda el `uid` del usuario. Se debe revisar este punto para que la información local quede aislada si se utilizan varias cuentas en el mismo dispositivo.
+- El SOAT ya utiliza SQLite mediante un coordinador, pero las eliminaciones offline no quedan registradas como pendientes.
+- Los archivos adjuntos requieren pruebas adicionales para comprobar que se puedan consultar correctamente sin conexión y que se sincronicen cuando corresponda.
+- Se debe comprobar qué sucede si la aplicación se cierra antes de completar una sincronización o si se pierde la conexión durante una operación.
+
+Estos puntos quedan registrados como trabajo pendiente para no dar por finalizada una característica que todavía necesita pruebas y ajustes.
+
+### 15.6 Preferencias y almacenamiento seguro
+
+La aplicación también utiliza almacenamiento local para dos propósitos diferentes:
+
+- **`shared_preferences`**: guarda la preferencia `temaOscuro`, que indica si el usuario eligió tema claro u oscuro. Es un dato de configuración y no contiene información confidencial.
+- **`flutter_secure_storage`**: guarda el token de identificación que entrega Firebase para la sesión actual. Cuando la sesión se cierra, el repositorio intenta eliminar ese token del almacenamiento seguro.
+
+Las contraseñas no se almacenan manualmente en SQLite ni en las preferencias. El inicio de sesión y la persistencia de la sesión siguen a cargo de Firebase Authentication.
+
+### 15.7 Pruebas realizadas y validaciones pendientes
+
+En la revisión realizada el 3 de diciembre de 2026, sobre el estado de código revisado:
+
+- `flutter pub get` terminó correctamente y resolvió las dependencias declaradas en `pubspec.yaml`.
+- `flutter test` terminó con **29 pruebas aprobadas**. La aplicación también se ejecutó en el emulador y se confirmó que funciona después de integrar el repositorio del SOAT.
+- `flutter analyze` terminó sin errores y reportó **3 observaciones informativas**: dos recomendaciones `prefer_null_aware_operators` en `lib/presentation/documentos/documentos_page.dart` y una recomendación `prefer_initializing_formals` en `lib/presentation/inicio/inicio_view_model.dart`.
+- El PR #14 registra pruebas del tema persistente, la sesión y la consulta de vehículos en modo avión. Además, la aplicación muestra un aviso cuando Firestore entrega datos desde la caché.
+
+Las pruebas automatizadas que pasaron no cubren todos los escenarios de sincronización offline de cada módulo. Por eso sigue siendo necesario probar en el emulador el registro, consulta y eliminación de vehículos, gastos, mantenimientos y documentos, primero con conexión, luego sin conexión y finalmente al recuperar la conexión.
+
+## 16. Contribuciones, historial y referencias
+
+DriveWise se desarrolló entre los tres integrantes del grupo. Cada uno fue trabajando en módulos diferentes y después se fueron integrando los avances a la rama principal por medio de Pull Requests. En esta sección se resumen los aportes que se pueden identificar en el historial de GitHub del repositorio.
+
+### 16.1 Contribuciones individuales
+
+| Integrante | Rama de trabajo | Aportes principales | Evidencia en GitHub |
+|---|---|---|---|
+| **Jorge Giraldo** (`@jhraldo`) | `feature/jorge` | Integración de Firebase y autenticación, gestión de vehículos y gastos, módulo de documentos, adjuntos PDF e imágenes, conexión de documentos desde Mi vehículo, reorganización de módulos y repositorios SQLite. | [PR #6 – Integración de funcionalidades DriveWise](https://github.com/jhraldo/drivewise_app/pull/6), [PR #8 – Módulo de documentos y gestión del vehículo](https://github.com/jhraldo/drivewise_app/pull/8), [PR #11 – Mejoras y reorganización de módulos](https://github.com/jhraldo/drivewise_app/pull/11). |
+| **Santiago Echeverri** (`@Tiago013`) | `feature/santiago` | Pantallas de vehículo y mantenimiento, integración de las APIs de NHTSA y Wikipedia, separación de responsabilidades de `main.dart`, contratos y repositorios por capas, persistencia del tema, almacenamiento seguro del token y fuente de vehículos intercambiable entre Firestore y SQLite. | [PR #4 – Pantallas de vehículo y mantenimiento](https://github.com/jhraldo/drivewise_app/pull/4), [PR #7 – APIs externas](https://github.com/jhraldo/drivewise_app/pull/7), [PR #12 – Separación de sesión e inicio en capas](https://github.com/jhraldo/drivewise_app/pull/12), [PR #14 – Tema, almacenamiento seguro y fuente de vehículos](https://github.com/jhraldo/drivewise_app/pull/14). |
+| **Alejandra Villa** (`@Alehub23`) | `feature/alejandra` | Registro y consulta de gastos en Firebase, registro del SOAT, alertas de vencimiento y ajustes de notificaciones. También realizó una actualización de la documentación, incluyendo pantallas, arquitectura, almacenamiento y reglas de seguridad. | [PR #10 – Gastos en Firebase y SOAT](https://github.com/jhraldo/drivewise_app/pull/10), [PR #13 – Actualización de la documentación](https://github.com/jhraldo/drivewise_app/pull/13). |
+
+La tabla resume los aportes principales de los Pull Requests fusionados; no pretende asignar a una sola persona todo el desarrollo de un módulo cuando hubo ajustes posteriores de otros integrantes. En GitHub se puede consultar el detalle de los archivos modificados, los commits y las fechas de integración.
+
+Los cambios posteriores a los Pull Requests enumerados, incluido el refactor del módulo SOAT descrito en las secciones 14 y 15, deben incorporarse a la tabla de contribuciones cuando se confirme en Git el autor de los commits y su integración. No se atribuyen aquí a un integrante ni se presentan como un Pull Request fusionado sin esa verificación.
+
+### 16.2 Pull Requests y evidencia de integración
+
+Los siguientes Pull Requests aparecen como fusionados en la rama `main` del repositorio:
+
+| PR | Integrante que lo publicó | Tema principal | Commit de integración |
+|---|---|---|---|
+| [#4](https://github.com/jhraldo/drivewise_app/pull/4) | Santiago Echeverri | Pantallas iniciales de vehículo y mantenimiento. | `9b8c965` |
+| [#6](https://github.com/jhraldo/drivewise_app/pull/6) | Jorge Giraldo | Integración de Firebase, autenticación, vehículos, gastos y documentación. | `89773dc` |
+| [#7](https://github.com/jhraldo/drivewise_app/pull/7) | Santiago Echeverri | Catálogo de modelos, llamados a revisión e imágenes del vehículo mediante APIs. | `3b0ed5a` |
+| [#8](https://github.com/jhraldo/drivewise_app/pull/8) | Jorge Giraldo | Módulo de documentos, adjuntos y conexión con Mi vehículo. | `09d9e4b` |
+| [#10](https://github.com/jhraldo/drivewise_app/pull/10) | Alejandra Villa | Gastos en Firebase, registro del SOAT y alertas de vencimiento. | `dd65775` |
+| [#11](https://github.com/jhraldo/drivewise_app/pull/11) | Jorge Giraldo | Reorganización de módulos e integración de repositorios SQLite. | `96f41e5` |
+| [#12](https://github.com/jhraldo/drivewise_app/pull/12) | Santiago Echeverri | Separación de sesión e inicio de la aplicación en capas. | `0bcb97a` |
+| [#13](https://github.com/jhraldo/drivewise_app/pull/13) | Alejandra Villa | Actualización del documento de definición. | `9e1cc12` |
+| [#14](https://github.com/jhraldo/drivewise_app/pull/14) | Santiago Echeverri | Preferencia de tema, almacenamiento seguro y fuente de vehículos nube/teléfono. | `1d901f2` |
+
+En el PR #14 quedaron registrados cuatro commits que muestran de manera puntual el trabajo integrado: eliminación de carpetas duplicadas, persistencia del tema, fuente de vehículos intercambiable y almacenamiento seguro del token. El historial se puede consultar directamente en [Pull Request #14](https://github.com/jhraldo/drivewise_app/pull/14/commits).
+
+### 16.3 Ramas utilizadas
+
+Durante el desarrollo se trabajó principalmente con las siguientes ramas:
+
+- `main`: rama principal donde se integraron los cambios revisados y fusionados.
+- `feature/jorge`: rama utilizada para los avances de Jorge Giraldo.
+- `feature/santiago`: rama utilizada para los avances de Santiago Echeverri.
+- `feature/alejandra`: rama utilizada para los avances de Alejandra Villa.
+
+El flujo de trabajo consistió en desarrollar los cambios en la rama correspondiente, registrar los avances mediante commits, publicar un Pull Request hacia `main` y realizar la integración después de la revisión del equipo.
+
+Repositorio: [https://github.com/jhraldo/drivewise_app](https://github.com/jhraldo/drivewise_app).
+
+### 16.4 Historial de cambios del documento
 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026 | Creación de la documentación inicial del proyecto. |
 | 1.1 | Noviembre de 2026 | Corrección de estructura y formato, actualización de pantallas y navegación, e inclusión directa de los diez mockups en el documento. |
 | 1.2 | Noviembre de 2026 | Actualización del estado de las pantallas, nueva organización del código por capas, almacenamiento en Firebase y SQLite, recordatorio del SOAT y reglas de seguridad. |
+| 1.3 | 2 de diciembre de 2026 | Actualización de tecnologías y dependencias, estado real de las funcionalidades, detalle de la persistencia local y la nube, limitaciones del modo sin conexión y registro de aportes con evidencia de Pull Requests fusionados. |
+| 1.4 | 3 de diciembre de 2026 | Actualización de la arquitectura del SOAT, separación por capas, repositorios SQLite y Firestore, coordinador, inyección de dependencias, limitaciones reales del modo sin conexión y resultados recientes de análisis y pruebas. |
 
-### 15.2 Referencias
+### 16.5 Referencias
 
-- Guía y materiales de la asignatura Programación Móvil (IF2004).
+- Material de clase y guías de la asignatura Programación Móvil (IF2004).
 - Documentación oficial de Flutter: https://docs.flutter.dev/
 - Documentación oficial de Dart: https://dart.dev/guides
-- Documentación de Firebase para Flutter: https://firebase.google.com/docs/flutter/setup
-- Paquete flutter_local_notifications: https://pub.dev/packages/flutter_local_notifications
-- Paquete sqflite: https://pub.dev/packages/sqflite
+- Configuración de Firebase para Flutter: https://firebase.google.com/docs/flutter/setup
+- Documentación de Cloud Firestore: https://firebase.google.com/docs/firestore
+- Documentación de Firebase Authentication: https://firebase.google.com/docs/auth
+- Paquete `sqflite`: https://pub.dev/packages/sqflite
+- Paquete `shared_preferences`: https://pub.dev/packages/shared_preferences
+- Paquete `flutter_secure_storage`: https://pub.dev/packages/flutter_secure_storage
+- Paquete `flutter_local_notifications`: https://pub.dev/packages/flutter_local_notifications
+- API de NHTSA vPIC: https://vpic.nhtsa.dot.gov/api/
+- API de llamados a revisión de NHTSA: https://api.nhtsa.gov/recalls/recallsByVehicle
+- API de Wikipedia: https://en.wikipedia.org/api/rest_v1/
 
-### 15.3 Uso de inteligencia artificial
+### 16.6 Uso de inteligencia artificial
 
-Se utilizó inteligencia artificial como apoyo para resolver dudas de programación, revisar errores y comprender algunos de los conceptos utilizados durante el desarrollo. También se utilizó ChatGPT para generar las imágenes que sirvieron como mockups de referencia del proyecto.
+Durante el desarrollo se utilizó inteligencia artificial como apoyo para resolver dudas, entender algunos errores, revisar alternativas de código y organizar parte de la documentación. También se utilizó ChatGPT para generar las imágenes que sirvieron como referencia para los mockups de la aplicación.
 
-El código y la documentación fueron revisados y adaptados por los integrantes del equipo.
+El uso de estas herramientas fue de apoyo. Los integrantes revisaron los resultados, hicieron ajustes y probaron las funcionalidades dentro del proyecto. Las decisiones finales sobre el código y la integración se fueron tomando durante el trabajo del equipo.

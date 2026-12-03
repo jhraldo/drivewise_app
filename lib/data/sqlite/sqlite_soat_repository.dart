@@ -3,6 +3,7 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../models/soat.dart';
+import '../../domain/entities/soat.dart';
 
 class SqliteSoatRepository {
   Database? _database;
@@ -37,37 +38,36 @@ class SqliteSoatRepository {
     return _database!;
   }
 
-  // Guardar localmente y marcar como pendiente.
   Future<void> guardar(Soat soat) async {
     final db = await abrir();
+    final modelo = SoatModel.fromEntity(soat);
 
     await db.insert(
       'soat',
       {
         'id': soat.vehiculoId ?? 'global',
-        ...soat.toSqliteMap(),
+        ...modelo.toSqliteMap(),
         'pendiente_sincronizacion': 1,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
-  // Guardar información recibida desde Firestore.
   Future<void> guardarDesdeFirestore(Soat soat) async {
     final db = await abrir();
+    final modelo = SoatModel.fromEntity(soat);
 
     await db.insert(
       'soat',
       {
         'id': soat.vehiculoId ?? 'global',
-        ...soat.toSqliteMap(),
+        ...modelo.toSqliteMap(),
         'pendiente_sincronizacion': 0,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
-  // Obtener el SOAT global.
   Future<Soat?> obtener() async {
     final db = await abrir();
 
@@ -80,10 +80,9 @@ class SqliteSoatRepository {
 
     if (resultado.isEmpty) return null;
 
-    return Soat.fromSqliteMap(resultado.first);
+    return SoatModel.fromSqliteMap(resultado.first);
   }
 
-  // Obtener el SOAT de un vehículo.
   Future<Soat?> obtenerPorVehiculo(String vehiculoId) async {
     final db = await abrir();
 
@@ -96,21 +95,18 @@ class SqliteSoatRepository {
 
     if (resultado.isEmpty) return null;
 
-    return Soat.fromSqliteMap(resultado.first);
+    return SoatModel.fromSqliteMap(resultado.first);
   }
 
-  // Obtener todos los registros.
   Future<List<Soat>> obtenerTodos() async {
     final db = await abrir();
-
     final resultado = await db.query('soat');
 
     return resultado
-        .map((fila) => Soat.fromSqliteMap(fila))
+        .map((fila) => SoatModel.fromSqliteMap(fila))
         .toList();
   }
 
-  // Obtener registros pendientes de sincronización.
   Future<List<Soat>> obtenerPendientes() async {
     final db = await abrir();
 
@@ -121,11 +117,10 @@ class SqliteSoatRepository {
     );
 
     return resultado
-        .map((fila) => Soat.fromSqliteMap(fila))
+        .map((fila) => SoatModel.fromSqliteMap(fila))
         .toList();
   }
 
-  // Marcar como sincronizado.
   Future<void> marcarComoSincronizado(String? vehiculoId) async {
     final db = await abrir();
 
@@ -137,7 +132,6 @@ class SqliteSoatRepository {
     );
   }
 
-  // Eliminar un registro.
   Future<void> eliminar(String? vehiculoId) async {
     final db = await abrir();
 

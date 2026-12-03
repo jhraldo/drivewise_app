@@ -1,11 +1,19 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:flutter/material.dart';
 
+import '../../domain/entities/soat.dart';
+import '../../domain/repositories/soat_repository.dart';
+import '../../data/services/avisos.dart';
+
 import '../documentos/detalle_soat.dart';
-import '../../data/models/soat.dart';
 
 class RecordatoriosPage extends StatefulWidget {
-  const RecordatoriosPage({super.key});
+  final SoatRepository soatRepository;
+
+  const RecordatoriosPage({
+    super.key,
+    required this.soatRepository,
+  });
 
   @override
   State<RecordatoriosPage> createState() => _RecordatoriosPageState();
@@ -29,7 +37,8 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
     });
 
     try {
-      final resultado = await cargarSoat();
+      final resultado = await widget.soatRepository.obtener();
+
       if (!mounted) return;
 
       setState(() {
@@ -37,36 +46,77 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
         cargando = false;
       });
 
-      // Pop-up de alerta según la fecha de vencimiento.
+      // Mostrar alerta según la fecha de vencimiento.
       if (mostrarAlerta && resultado != null) {
-        await mostrarAlertaSoat(context, resultado);
+        await _mostrarAlertaSoat(resultado);
       }
-    } on FirebaseException catch (e) {
+    } catch (_) {
       if (!mounted) return;
+
       setState(() {
         cargando = false;
-        errorCarga = 'No se pudieron consultar los recordatorios: ${e.code}';
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        cargando = false;
-        errorCarga = 'Ocurrió un error al consultar los recordatorios.';
+        errorCarga =
+            'No se pudieron consultar los recordatorios. Intenta nuevamente.';
       });
     }
+  }
+
+  Future<void> _mostrarAlertaSoat(Soat resultado) async {
+    if (!resultado.recordatorioActivo ||
+        (!resultado.vencido && !resultado.porVencer)) {
+      return;
+    }
+
+    final titulo = resultado.vencido
+        ? 'SOAT vencido'
+        : 'SOAT próximo a vencer';
+
+    final mensaje = resultado.descripcionVencimiento;
+
+    try {
+      await avisarSoat(titulo, mensaje);
+    } catch (_) {
+      // Un fallo de notificación no impide mostrar la alerta.
+    }
+
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(titulo),
+          content: Text(mensaje),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Entendido'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> abrirSoat() async {
     final guardado = await Navigator.push<Soat>(
       context,
-      MaterialPageRoute(builder: (context) => const DetalleSoatPage()),
+      MaterialPageRoute(
+        builder: (context) => DetalleSoatPage(
+          soatRepository: widget.soatRepository,
+        ),
+      ),
     );
 
     if (guardado == null || !mounted) return;
 
-    // Se usa el SOAT recién guardado y se revisa si hay que avisar.
-    setState(() => soat = guardado);
-    await mostrarAlertaSoat(context, guardado);
+    // Actualizar con el SOAT recién guardado.
+    setState(() {
+      soat = guardado;
+      errorCarga = null;
+    });
+
+    await _mostrarAlertaSoat(guardado);
   }
 
   Color colorSoat(Soat s) {
@@ -75,10 +125,20 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
     return Colors.green;
   }
 
+  String formatoFecha(DateTime fecha) {
+    final dia = fecha.day.toString().padLeft(2, '0');
+    final mes = fecha.month.toString().padLeft(2, '0');
+    final anio = fecha.year.toString();
+
+    return '$dia/$mes/$anio';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Recordatorios')),
+      appBar: AppBar(
+        title: const Text('Recordatorios'),
+      ),
       body: RefreshIndicator(
         onRefresh: () => cargar(mostrarAlerta: true),
         child: ListView(
@@ -134,9 +194,14 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
           leading: SizedBox(
             width: 24,
             height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+            ),
           ),
-          title: Text('SOAT', style: TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(
+            'SOAT',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           subtitle: Text('Cargando...'),
         ),
       );
@@ -146,7 +211,10 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
       return Card(
         margin: const EdgeInsets.only(bottom: 12),
         child: ListTile(
-          leading: const Icon(Icons.error_outline, color: Colors.red),
+          leading: const Icon(
+            Icons.error_outline,
+            color: Colors.red,
+          ),
           title: const Text(
             'SOAT',
             style: TextStyle(fontWeight: FontWeight.bold),
@@ -166,7 +234,8 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
       return RecordatorioCard(
         icon: Icons.description_outlined,
         titulo: 'SOAT',
-        descripcion: 'Sin registrar. Toca para ingresar la fecha de vencimiento.',
+        descripcion:
+            'Sin registrar. Toca para ingresar la fecha de vencimiento.',
         colorIcono: Colors.grey,
         onTap: abrirSoat,
       );
@@ -214,7 +283,9 @@ class RecordatorioCard extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Text(descripcion),
-        trailing: onTap == null ? null : const Icon(Icons.chevron_right),
+        trailing: onTap == null
+            ? null
+            : const Icon(Icons.chevron_right),
       ),
     );
   }

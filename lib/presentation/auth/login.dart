@@ -1,14 +1,16 @@
-
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../domain/repositories/cuenta_repository.dart';
+import '../cuenta/cuenta_view_model.dart';
 
 class LoginPage extends StatefulWidget {
+  final CuentaViewModel cuenta;
   final bool temaOscuro;
   final ValueChanged<bool> onCambiarTema;
 
   const LoginPage({
     super.key,
+    required this.cuenta,
     required this.temaOscuro,
     required this.onCambiarTema,
   });
@@ -37,10 +39,10 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _autenticar() async {
-    String nombre = nombreController.text.trim();
-    String correo = correoController.text.trim();
-    String password = passwordController.text.trim();
-    String confirmar = confirmarController.text.trim();
+    final nombre = nombreController.text.trim();
+    final correo = correoController.text.trim();
+    final password = passwordController.text.trim();
+    final confirmar = confirmarController.text.trim();
 
     if (_esRegistro && nombre.isEmpty) {
       _mostrarMensaje('Ingresa tu nombre completo.');
@@ -68,76 +70,25 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       if (_esRegistro) {
-        UserCredential resultado =
-            await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: correo,
+        await widget.cuenta.registrar(
+          nombre: nombre,
+          correo: correo,
           password: password,
         );
-
-        User? usuario = resultado.user;
-
-        if (usuario != null) {
-          await FirebaseFirestore.instance
-              .collection('usuarios')
-              .doc(usuario.uid)
-              .set({
-            'uid': usuario.uid,
-            'nombre': nombre,
-            'correo': correo,
-            'fechaRegistro': FieldValue.serverTimestamp(),
-          });
-        }
       } else {
-        await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: correo,
+        await widget.cuenta.iniciarSesion(
+          correo: correo,
           password: password,
         );
       }
 
-      // No se navega desde aquí: main.dart observa la sesión (CuentaViewModel)
-      // y muestra la pantalla de inicio en cuanto el usuario queda autenticado.
-    } on FirebaseAuthException catch (e) {
-      String mensaje = 'No fue posible completar la operación.';
-
-      switch (e.code) {
-        case 'invalid-email':
-          mensaje = 'El correo electrónico no es válido.';
-          break;
-        case 'user-not-found':
-        case 'invalid-credential':
-          mensaje = 'El correo o la contraseña son incorrectos.';
-          break;
-        case 'wrong-password':
-          mensaje = 'La contraseña es incorrecta.';
-          break;
-        case 'email-already-in-use':
-          mensaje = 'Este correo ya tiene una cuenta registrada.';
-          break;
-        case 'weak-password':
-          mensaje = 'La contraseña debe tener al menos 6 caracteres.';
-          break;
-        case 'too-many-requests':
-          mensaje = 'Demasiados intentos. Inténtalo más tarde.';
-          break;
-        case 'network-request-failed':
-          mensaje = 'Verifica tu conexión a internet.';
-          break;
-      }
-
+      // No se navega desde aquí: CuentaViewModel observa la sesión
+      // y main.dart muestra InicioPantalla cuando Firebase autentica.
+    } on CuentaException catch (e) {
       if (mounted) {
-        _mostrarMensaje(mensaje);
+        _mostrarMensaje(_mensajeErrorCuenta(e.codigo));
       }
-    } on FirebaseException catch (e) {
-      if (mounted) {
-        if (e.code == 'permission-denied') {
-          _mostrarMensaje(
-            'La cuenta se creó, pero Firestore no permitió guardar el perfil. Debemos configurar sus reglas de seguridad.',
-          );
-        } else {
-          _mostrarMensaje('No fue posible guardar el perfil del usuario.');
-        }
-      }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         _mostrarMensaje('Ocurrió un error inesperado.');
       }
@@ -147,6 +98,33 @@ class _LoginPageState extends State<LoginPage> {
           _cargando = false;
         });
       }
+    }
+  }
+
+  String _mensajeErrorCuenta(String codigo) {
+    switch (codigo) {
+      case 'invalid-email':
+        return 'El correo electrónico no es válido.';
+      case 'user-not-found':
+      case 'invalid-credential':
+      case 'wrong-password':
+        return 'El correo o la contraseña son incorrectos.';
+      case 'email-already-in-use':
+        return 'Este correo ya tiene una cuenta registrada.';
+      case 'weak-password':
+        return 'La contraseña debe tener al menos 6 caracteres.';
+      case 'too-many-requests':
+        return 'Demasiados intentos. Inténtalo más tarde.';
+      case 'network-request-failed':
+        return 'Verifica tu conexión a internet.';
+      case 'profile-permission-denied':
+        return 'La cuenta se creó, pero Firestore no permitió guardar el perfil. Debemos revisar sus reglas de seguridad.';
+      case 'profile-save-failed':
+        return 'La cuenta se creó, pero no fue posible guardar el perfil del usuario.';
+      case 'user-not-created':
+        return 'Firebase no devolvió los datos de la cuenta creada.';
+      default:
+        return 'No fue posible completar la operación.';
     }
   }
 
@@ -169,7 +147,9 @@ class _LoginPageState extends State<LoginPage> {
       prefixIcon: Icon(icono),
       suffixIcon: sufijo,
       filled: true,
-      fillColor: Theme.of(context).colorScheme.surfaceContainerHighest
+      fillColor: Theme.of(context)
+          .colorScheme
+          .surfaceContainerHighest
           .withValues(alpha: 0.35),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -178,7 +158,10 @@ class _LoginPageState extends State<LoginPage> {
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(
-          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
+          color: Theme.of(context)
+              .colorScheme
+              .outline
+              .withValues(alpha: 0.3),
         ),
       ),
       focusedBorder: OutlineInputBorder(
@@ -271,7 +254,6 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
         const SizedBox(height: 28),
-
         if (_esRegistro) ...[
           TextField(
             controller: nombreController,
@@ -283,7 +265,6 @@ class _LoginPageState extends State<LoginPage> {
           ),
           const SizedBox(height: 16),
         ],
-
         TextField(
           controller: correoController,
           keyboardType: TextInputType.emailAddress,
@@ -293,9 +274,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
         const SizedBox(height: 16),
-
         _campoPassword('Contraseña', passwordController),
-
         if (_esRegistro) ...[
           const SizedBox(height: 16),
           _campoPassword(
@@ -303,7 +282,6 @@ class _LoginPageState extends State<LoginPage> {
             confirmarController,
           ),
         ],
-
         if (!_esRegistro)
           Align(
             alignment: Alignment.centerRight,
@@ -312,12 +290,9 @@ class _LoginPageState extends State<LoginPage> {
               child: const Text('¿Olvidaste tu contraseña?'),
             ),
           ),
-
         const SizedBox(height: 16),
         _botonPrincipal(),
-
         const SizedBox(height: 20),
-
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -352,35 +327,48 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _recuperarPassword() async {
-    String correo = correoController.text.trim();
+    final correo = correoController.text.trim();
 
     if (correo.isEmpty) {
       _mostrarMensaje('Ingresa tu correo para recuperar tu contraseña.');
       return;
     }
 
+    setState(() {
+      _cargando = true;
+    });
+
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: correo);
+      await widget.cuenta.recuperarPassword(correo: correo);
 
       if (mounted) {
         _mostrarMensaje(
           'Te enviamos un correo para restablecer tu contraseña.',
         );
       }
-    } on FirebaseAuthException catch (e) {
+    } on CuentaException catch (e) {
       if (mounted) {
         _mostrarMensaje(
-          e.code == 'user-not-found'
+          e.codigo == 'user-not-found'
               ? 'No encontramos una cuenta con ese correo.'
               : 'No fue posible enviar el correo de recuperación.',
         );
+      }
+    } catch (_) {
+      if (mounted) {
+        _mostrarMensaje('No fue posible enviar el correo de recuperación.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _cargando = false;
+        });
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final ancho = MediaQuery.of(context).size.width;
     final esPantallaGrande = ancho > 750;
 
@@ -394,13 +382,9 @@ class _LoginPageState extends State<LoginPage> {
               child: esPantallaGrande
                   ? Row(
                       children: [
-                        Expanded(
-                          child: _panelMarca(),
-                        ),
+                        Expanded(child: _panelMarca()),
                         const SizedBox(width: 50),
-                        Expanded(
-                          child: _formulario(context),
-                        ),
+                        Expanded(child: _formulario(context)),
                       ],
                     )
                   : Column(

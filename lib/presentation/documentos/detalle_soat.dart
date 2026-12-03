@@ -1,12 +1,16 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:flutter/material.dart';
 
-import '../../data/models/soat.dart';
-
-
+import '../../domain/entities/soat.dart';
+import '../../domain/repositories/soat_repository.dart';
 
 class DetalleSoatPage extends StatefulWidget {
-  const DetalleSoatPage({super.key});
+  final SoatRepository soatRepository;
+
+  const DetalleSoatPage({
+    super.key,
+    required this.soatRepository,
+  });
 
   @override
   State<DetalleSoatPage> createState() => _DetalleSoatPageState();
@@ -22,6 +26,7 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
   bool recordatorioActivo = true;
 
   bool cargando = true;
+  bool guardando = false;
   String? errorCarga;
 
   @override
@@ -38,13 +43,16 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
   }
 
   Future<void> cargar() async {
+    if (!mounted) return;
+
     setState(() {
       cargando = true;
       errorCarga = null;
     });
 
     try {
-      final soat = await cargarSoat();
+      final soat = await widget.soatRepository.obtener();
+
       if (!mounted) return;
 
       setState(() {
@@ -55,19 +63,15 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
           polizaController.text = soat.numeroPoliza;
           recordatorioActivo = soat.recordatorioActivo;
         }
+
         cargando = false;
-      });
-    } on FirebaseException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        cargando = false;
-        errorCarga = 'No se pudo consultar el SOAT: ${e.code}';
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         cargando = false;
-        errorCarga = 'Ocurrió un error al consultar el SOAT.';
+        errorCarga = 'No se pudo consultar el SOAT. Verifica tu conexión e inténtalo nuevamente.';
       });
     }
   }
@@ -79,12 +83,18 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
       firstDate: DateTime(2015),
       lastDate: DateTime.now(),
     );
+
     if (fecha == null || !mounted) return;
 
     setState(() {
       fechaExpedicion = fecha;
-      // Por defecto el SOAT dura un año.
-      fechaVencimiento ??= DateTime(fecha.year + 1, fecha.month, fecha.day);
+
+      // Por defecto, el SOAT tiene una vigencia de un año.
+      fechaVencimiento ??= DateTime(
+        fecha.year + 1,
+        fecha.month,
+        fecha.day,
+      );
     });
   }
 
@@ -95,17 +105,24 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
       firstDate: DateTime(2015),
       lastDate: DateTime(2040),
     );
+
     if (fecha == null || !mounted) return;
 
-    setState(() => fechaVencimiento = fecha);
+    setState(() {
+      fechaVencimiento = fecha;
+    });
   }
 
-  void guardar() {
+  Future<void> guardar() async {
+    if (guardando) return;
+
     if (!formKey.currentState!.validate()) return;
 
     if (fechaExpedicion == null || fechaVencimiento == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecciona las dos fechas del SOAT')),
+        const SnackBar(
+          content: Text('Selecciona las dos fechas del SOAT'),
+        ),
       );
       return;
     }
@@ -129,44 +146,60 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
       recordatorioActivo: recordatorioActivo,
     );
 
-    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      guardando = true;
+    });
 
-    // Igual que con los gastos: no se espera al servidor para que
-    // la pantalla no se bloquee sin conexión. Firestore lo envía después.
-    enviar(soat, messenger);
-
-    messenger.showSnackBar(
-      const SnackBar(content: Text('SOAT guardado')),
-    );
-
-    Navigator.pop(context, soat);
-  }
-
-  Future<void> enviar(Soat soat, ScaffoldMessengerState messenger) async {
     try {
-      await documentoSoat().set(soat.toMap());
-    } on FirebaseException catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('No se pudo guardar el SOAT: ${e.code}')),
+      await widget.soatRepository.guardar(soat);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('SOAT guardado correctamente'),
+        ),
       );
+
+      Navigator.pop(context, soat);
     } catch (e) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Ocurrió un error al guardar el SOAT.')),
+      if (!mounted) return;
+
+      setState(() {
+        guardando = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo guardar el SOAT. Inténtalo nuevamente.'),
+        ),
       );
     }
+  }
+
+  String formatoFecha(DateTime fecha) {
+    final dia = fecha.day.toString().padLeft(2, '0');
+    final mes = fecha.month.toString().padLeft(2, '0');
+    final anio = fecha.year;
+
+    return '$dia/$mes/$anio';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Detalle SOAT')),
+      appBar: AppBar(
+        title: const Text('Detalle SOAT'),
+      ),
       body: _contenido(),
     );
   }
 
   Widget _contenido() {
     if (cargando) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
     }
 
     if (errorCarga != null) {
@@ -176,9 +209,15 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 56),
+              const Icon(
+                Icons.error_outline,
+                size: 56,
+              ),
               const SizedBox(height: 12),
-              Text(errorCarga!, textAlign: TextAlign.center),
+              Text(
+                errorCarga!,
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 12),
               TextButton.icon(
                 onPressed: cargar,
@@ -191,7 +230,6 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
       );
     }
 
-    // Estado calculado con las fechas elegidas (aún sin guardar).
     final vista = fechaExpedicion != null && fechaVencimiento != null
         ? Soat(
             fechaExpedicion: fechaExpedicion!,
@@ -220,7 +258,10 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
               padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  const Icon(Icons.description_outlined, size: 70),
+                  const Icon(
+                    Icons.description_outlined,
+                    size: 70,
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     'SOAT',
@@ -240,6 +281,7 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
                       vista == null
                           ? 'Sin registrar'
                           : '${vista.estado} • ${vista.descripcionVencimiento}',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: colorEstado,
@@ -250,27 +292,21 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
               ),
             ),
           ),
-
           const SizedBox(height: 20),
-
           _campoFecha(
             icon: Icons.calendar_today_outlined,
             titulo: 'Fecha de expedición',
             fecha: fechaExpedicion,
             onTap: elegirExpedicion,
           ),
-
           const SizedBox(height: 16),
-
           _campoFecha(
             icon: Icons.event_outlined,
             titulo: 'Fecha de vencimiento',
             fecha: fechaVencimiento,
             onTap: elegirVencimiento,
           ),
-
           const SizedBox(height: 16),
-
           TextFormField(
             controller: aseguradoraController,
             decoration: const InputDecoration(
@@ -286,9 +322,7 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
               return null;
             },
           ),
-
           const SizedBox(height: 16),
-
           TextFormField(
             controller: polizaController,
             decoration: const InputDecoration(
@@ -298,12 +332,12 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
               prefixIcon: Icon(Icons.confirmation_number_outlined),
             ),
           ),
-
           const SizedBox(height: 16),
-
           Card(
             child: SwitchListTile(
-              secondary: const Icon(Icons.notifications_active_outlined),
+              secondary: const Icon(
+                Icons.notifications_active_outlined,
+              ),
               title: const Text(
                 'Recordatorio de vencimiento',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -312,18 +346,30 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
                 'Te avisaremos $diasAvisoSoat días antes del vencimiento.',
               ),
               value: recordatorioActivo,
-              onChanged: (valor) => setState(() => recordatorioActivo = valor),
+              onChanged: (valor) {
+                setState(() {
+                  recordatorioActivo = valor;
+                });
+              },
             ),
           ),
-
           const SizedBox(height: 24),
-
           SizedBox(
             height: 50,
             child: ElevatedButton.icon(
-              onPressed: guardar,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('Guardar SOAT'),
+              onPressed: guardando ? null : guardar,
+              icon: guardando
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.save_outlined),
+              label: Text(
+                guardando ? 'Guardando...' : 'Guardar SOAT',
+              ),
             ),
           ),
         ],
@@ -345,7 +391,9 @@ class _DetalleSoatPageState extends State<DetalleSoatPage> {
           border: const OutlineInputBorder(),
           prefixIcon: Icon(icon),
         ),
-        child: Text(fecha == null ? 'Seleccionar' : formatoFecha(fecha)),
+        child: Text(
+          fecha == null ? 'Seleccionar' : formatoFecha(fecha),
+        ),
       ),
     );
   }

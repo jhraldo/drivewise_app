@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../documentos/documentos_page.dart';
 import '../mantenimiento/mantenimiento.dart';
@@ -17,28 +15,29 @@ import '../llamados/view_models/llamados_view_model.dart';
 import '../llamados/widgets/llamados_pantalla.dart';
 import 'widgets/imagen_vehiculo_tarjeta.dart';
 
-import '../../data/dtos/vehiculo_dto.dart';
-import '../../data/sqlite/sqlite_vehiculo_repository.dart';
 import '../../domain/entities/vehiculo.dart';
-
+import '../../domain/entities/lista_vehiculos.dart';
+import '../../domain/repositories/vehiculos_persistencia_repository.dart';
 // ============================================================
 // PANTALLA PRINCIPAL: MI VEHICULO
 // ============================================================
 
 class MiVehiculoPage extends StatefulWidget {
-  const MiVehiculoPage({super.key});
+  const MiVehiculoPage({
+    super.key,
+    required this.vehiculosRepository,
+    this.vehiculoInicial,
+  });
+
+  final VehiculosPersistenciaRepository vehiculosRepository;
+  final Vehiculo? vehiculoInicial;
 
   @override
   State<MiVehiculoPage> createState() => _MiVehiculoPageState();
 }
 
 class _MiVehiculoPageState extends State<MiVehiculoPage> {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-
-  // Repositorio para persistencia local con SQLite.
-  final SqliteVehiculoRepository _vehiculoLocal =
-      SqliteVehiculoRepository();
+  StreamSubscription<ListaVehiculos>? _suscripcionVehiculos;
 
   List<Vehiculo> vehiculos = [];
 
@@ -48,106 +47,99 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
 
   String? errorCarga;
 
-  // Obtener la colección de vehículos del usuario autenticado.
-  CollectionReference<Map<String, dynamic>> get _coleccionVehiculos {
-    final usuario = _auth.currentUser;
-
-    if (usuario == null) {
-      throw Exception('No hay un usuario autenticado.');
-    }
-
-    return _db
-        .collection('usuarios')
-        .doc(usuario.uid)
-        .collection('vehiculos');
-  }
-
   @override
   void initState() {
     super.initState();
     cargarVehiculos();
   }
 
+  bool _seleccionInicialAplicada = false;
+
+  // Recupera el ID actualmente seleccionado antes de reemplazar la lista.
+  String? get _idVehiculoSeleccionadoActual {
+    if (vehiculos.isEmpty ||
+        vehiculoSeleccionado < 0 ||
+        vehiculoSeleccionado >= vehiculos.length) {
+      return null;
+    }
+
+    return vehiculos[vehiculoSeleccionado].id;
+  }
+
+  // Determina qué vehículo debe quedar seleccionado después de cargar.
+  // En la primera carga respeta el vehículo enviado desde el inicio.
+  // En las recargas conserva la selección actual por ID.
+  int _obtenerIndiceSeleccionado(
+    List<Vehiculo> lista, {
+    String? idSeleccionadoAnterior,
+  }) {
+    if (lista.isEmpty) return 0;
+
+    final idInicial = widget.vehiculoInicial?.id;
+    if (!_seleccionInicialAplicada) {
+      if (idInicial == null || idInicial.isEmpty) {
+        _seleccionInicialAplicada = true;
+      } else {
+        final indiceInicial = lista.indexWhere(
+          (vehiculo) => vehiculo.id == idInicial,
+        );
+        if (indiceInicial >= 0) {
+          _seleccionInicialAplicada = true;
+          return indiceInicial;
+        }
+      }
+    }
+
+    if (idSeleccionadoAnterior != null && idSeleccionadoAnterior.isNotEmpty) {
+      final indiceActual = lista.indexWhere(
+        (vehiculo) => vehiculo.id == idSeleccionadoAnterior,
+      );
+      if (indiceActual >= 0) return indiceActual;
+    }
+
+    return 0;
+  }
+
   // ============================================================
-  // CONSULTAR VEHICULOS EN FIRESTORE
+  // CONSULTAR VEHICULOS DESDE EL REPOSITORIO
   // ============================================================
 
   Future<void> cargarVehiculos() async {
     if (!mounted) return;
+
+    await _suscripcionVehiculos?.cancel();
 
     setState(() {
       cargando = true;
       errorCarga = null;
     });
 
-    try {
-      // Los registros pendientes siempre tienen prioridad sobre Firestore.
-      final pendientes = await _vehiculoLocal.obtenerPendientes();
-      final idsPendientes = pendientes
-          .map((datos) => datos['id'].toString())
-          .toSet();
-
-      final consulta = await _coleccionVehiculos.get();
-      final Map<String, Vehiculo> vehiculosPorId = {};
-
-      for (final documento in consulta.docs) {
-        final vehiculo = VehiculoDto.desdeFirestore(documento).aEntidad();
-
-        // No sobrescribir una versión local que aún no se ha sincronizado.
-        if (!idsPendientes.contains(vehiculo.id)) {
-          vehiculosPorId[vehiculo.id] = vehiculo;
-          try {
-            await _vehiculoLocal.guardarDesdeFirestore(
-              VehiculoDto(vehiculo).aFila(),
-            );
-          } catch (_) {
-            // Firestore sigue siendo suficiente para mostrar el vehículo.
-          }
-        }
-      }
-
-      // Agregar al listado los registros que siguen pendientes.
-      for (final datos in pendientes) {
-        final vehiculo = VehiculoDto.desdeFila(datos).aEntidad();
-        vehiculosPorId[vehiculo.id] = vehiculo;
-      }
-
-      final lista = vehiculosPorId.values.toList();
-      if (!mounted) return;
-
-      setState(() {
-        vehiculos = lista;
-        vehiculoSeleccionado = 0;
-        cargando = false;
-        errorCarga = null;
-      });
-    } catch (error) {
-      // Sin conexión, se utiliza la copia completa de SQLite.
-      try {
-        final registrosLocales = await _vehiculoLocal.obtenerTodos();
-        final listaLocal = registrosLocales.map((datos) {
-          return VehiculoDto.desdeFila(datos).aEntidad();
-        }).toList();
-
+    _suscripcionVehiculos = widget.vehiculosRepository.observar().listen(
+      (resultado) {
         if (!mounted) return;
+
+        final idAnterior = _idVehiculoSeleccionadoActual;
+        final lista = resultado.vehiculos;
+
         setState(() {
-          vehiculos = listaLocal;
-          vehiculoSeleccionado = 0;
+          vehiculos = lista;
+          vehiculoSeleccionado = _obtenerIndiceSeleccionado(
+            lista,
+            idSeleccionadoAnterior: idAnterior,
+          );
           cargando = false;
-          errorCarga = listaLocal.isEmpty
-              ? (error is FirebaseException
-                  ? error.message ?? 'No se pudieron consultar los vehículos.'
-                  : 'No se pudieron consultar los vehículos.')
-              : null;
+          errorCarga = null;
         });
-      } catch (_) {
+      },
+      onError: (error) {
         if (!mounted) return;
+
         setState(() {
           cargando = false;
-          errorCarga = 'No se pudieron recuperar los vehículos guardados.';
+          errorCarga = 'No se pudieron recuperar los vehículos.';
         });
-      }
-    }
+      },
+    );
   }
 
   // ============================================================
@@ -158,7 +150,9 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
     final resultado = await Navigator.push<Vehiculo>(
       context,
       MaterialPageRoute(
-        builder: (context) => const RegistroVehiculoPage(),
+        builder: (context) => RegistroVehiculoPage(
+          vehiculosRepository: widget.vehiculosRepository,
+        ),
       ),
     );
 
@@ -181,6 +175,12 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
     });
   }
 
+  @override
+  void dispose() {
+    _suscripcionVehiculos?.cancel();
+    super.dispose();
+  }
+
   // ============================================================
   // CONSTRUIR PANTALLA
   // ============================================================
@@ -190,10 +190,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mi vehículo'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Mi vehículo'), centerTitle: true),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: registrarVehiculo,
         icon: const Icon(Icons.add),
@@ -205,9 +202,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
 
   Widget _construirContenido(ColorScheme colors) {
     if (cargando) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
 
     if (errorCarga != null) {
@@ -217,16 +212,9 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.error_outline,
-                size: 60,
-                color: Colors.red,
-              ),
+              const Icon(Icons.error_outline, size: 60, color: Colors.red),
               const SizedBox(height: 16),
-              Text(
-                errorCarga!,
-                textAlign: TextAlign.center,
-              ),
+              Text(errorCarga!, textAlign: TextAlign.center),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: cargarVehiculos,
@@ -254,10 +242,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
               const Text(
                 'Aún no tienes vehículos registrados',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
               const Text(
@@ -280,14 +265,19 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
       );
     }
 
-    final vehiculo = vehiculos[vehiculoSeleccionado];
+    // La selección siempre debe apuntar a un elemento válido.
+    final indiceSeguro =
+        vehiculoSeleccionado >= 0 && vehiculoSeleccionado < vehiculos.length
+        ? vehiculoSeleccionado
+        : 0;
+    final vehiculo = vehiculos[indiceSeguro];
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         if (vehiculos.length > 1) ...[
           DropdownButtonFormField<int>(
-            value: vehiculoSeleccionado,
+            initialValue: indiceSeguro,
             decoration: const InputDecoration(
               labelText: 'Seleccionar vehículo',
               border: OutlineInputBorder(),
@@ -336,16 +326,12 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                         children: [
                           Text(
                             '${vehiculo.marca} ${vehiculo.modelo}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineSmall,
+                            style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           const SizedBox(height: 6),
                           Text(
                             '${vehiculo.anio} • ${vehiculo.color}',
-                            style: TextStyle(
-                              color: colors.onSurfaceVariant,
-                            ),
+                            style: TextStyle(color: colors.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -361,18 +347,12 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    border: Border.all(
-                      color: colors.outlineVariant,
-                    ),
+                    border: Border.all(color: colors.outlineVariant),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.badge,
-                        size: 32,
-                        color: colors.primary,
-                      ),
+                      Icon(Icons.badge, size: 32, color: colors.primary),
                       const SizedBox(width: 12),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,10 +399,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
         // ACCIONES RAPIDAS
         Card(
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: 20,
-              horizontal: 8,
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
             child: Row(
               children: [
                 _QuickAction(
@@ -433,13 +410,13 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                       context,
                       MaterialPageRoute(
                         builder: (context) => MantenimientoPage(
-  vehiculoId: vehiculo.id,
-  marca: vehiculo.marca,
-  modelo: vehiculo.modelo,
-  placa: vehiculo.placa,
-  anio: vehiculo.anio,
-  kilometraje: vehiculo.kilometraje,
-),
+                          vehiculoId: vehiculo.id,
+                          marca: vehiculo.marca,
+                          modelo: vehiculo.modelo,
+                          placa: vehiculo.placa,
+                          anio: vehiculo.anio,
+                          kilometraje: vehiculo.kilometraje,
+                        ),
                       ),
                     );
                   },
@@ -448,24 +425,20 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                   icon: Icons.local_gas_station,
                   label: 'Consumo',
                 ),
-                const _QuickAction(
-                  icon: Icons.shield,
-                  label: 'Seguro',
-                ),
+                const _QuickAction(icon: Icons.shield, label: 'Seguro'),
                 _QuickAction(
-  icon: Icons.description,
-  label: 'Documentos',
-  onTap: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => DocumentosPage(
-          vehiculoId: vehiculo.id,
-        ),
-      ),
-    );
-  },
-),
+                  icon: Icons.description,
+                  label: 'Documentos',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            DocumentosPage(vehiculoId: vehiculo.id),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -476,10 +449,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
         // LLAMADOS A REVISION (API de NHTSA)
         Card(
           child: ListTile(
-            leading: Icon(
-              Icons.campaign,
-              color: colors.primary,
-            ),
+            leading: Icon(Icons.campaign, color: colors.primary),
             title: const Text('Llamados a revisión'),
             subtitle: const Text(
               'Consulta si tu vehículo tiene defectos reportados',
@@ -505,29 +475,19 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
 
         const SizedBox(height: 16),
 
-        _InformationCard(
-          colors: colors,
-          vehiculo: vehiculo,
-        ),
+        _InformationCard(colors: colors, vehiculo: vehiculo),
 
         const SizedBox(height: 16),
 
-        _VehicleStatusCard(
-          colors: colors,
-        ),
+        _VehicleStatusCard(colors: colors),
 
         const SizedBox(height: 16),
 
         Card(
           child: ListTile(
-            leading: Icon(
-              Icons.route,
-              color: colors.primary,
-            ),
+            leading: Icon(Icons.route, color: colors.primary),
             title: const Text('Último viaje'),
-            subtitle: const Text(
-              'Todavía no hay información de viajes',
-            ),
+            subtitle: const Text('Todavía no hay información de viajes'),
             trailing: const Icon(Icons.chevron_right),
           ),
         ),
@@ -543,16 +503,18 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
 // ============================================================
 
 class RegistroVehiculoPage extends StatefulWidget {
-  const RegistroVehiculoPage({super.key});
+  const RegistroVehiculoPage({
+    super.key,
+    required this.vehiculosRepository,
+  });
+
+  final VehiculosPersistenciaRepository vehiculosRepository;
 
   @override
-  State<RegistroVehiculoPage> createState() =>
-      _RegistroVehiculoPageState();
+  State<RegistroVehiculoPage> createState() => _RegistroVehiculoPageState();
 }
 
-class _RegistroVehiculoPageState
-    extends State<RegistroVehiculoPage> {
-
+class _RegistroVehiculoPageState extends State<RegistroVehiculoPage> {
   final _formKey = GlobalKey<FormState>();
 
   final marcaController = TextEditingController();
@@ -569,10 +531,6 @@ class _RegistroVehiculoPageState
   String transmision = 'Manual';
 
   bool guardando = false;
-
-  // Persistencia local del formulario de vehículos.
-  final SqliteVehiculoRepository _vehiculoLocal =
-      SqliteVehiculoRepository();
 
   @override
   void dispose() {
@@ -649,49 +607,21 @@ class _RegistroVehiculoPageState
     final anio = int.tryParse(anioController.text);
     final kilometraje = int.tryParse(kilometrajeController.text);
 
-    if (anio == null ||
-        anio < 1900 ||
-        anio > DateTime.now().year + 1) {
+    if (anio == null || anio < 1900 || anio > DateTime.now().year + 1) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ingresa un año válido'),
-        ),
+        const SnackBar(content: Text('Ingresa un año válido')),
       );
       return;
     }
 
     if (kilometraje == null || kilometraje < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ingresa un kilometraje válido'),
-        ),
+        const SnackBar(content: Text('Ingresa un kilometraje válido')),
       );
       return;
     }
-
-    final usuario = FirebaseAuth.instance.currentUser;
-
-    if (usuario == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Tu sesión ha finalizado. Inicia sesión nuevamente.',
-          ),
-        ),
-      );
-      return;
-    }
-
-    // Generar el ID antes de guardar para utilizar el mismo identificador
-    // en SQLite y Firestore, incluso si el dispositivo está sin conexión.
-    final documento = FirebaseFirestore.instance
-        .collection('usuarios')
-        .doc(usuario.uid)
-        .collection('vehiculos')
-        .doc();
 
     final vehiculo = Vehiculo(
-      id: documento.id,
       tipo: tipo,
       marca: marcaController.text.trim(),
       modelo: modeloController.text.trim(),
@@ -710,19 +640,15 @@ class _RegistroVehiculoPageState
     });
 
     try {
-      // 1. Guardar primero en SQLite. El repositorio deja el registro
-      // marcado como pendiente de sincronización.
-      await _vehiculoLocal.guardar(VehiculoDto(vehiculo).aFila());
+      // El coordinador guarda en SQLite y sincroniza con Firestore
+      // cuando hay conexión disponible. También devuelve el ID asignado.
+      final vehiculoGuardado =
+          await widget.vehiculosRepository.guardar(vehiculo);
 
       if (!mounted) return;
 
-      // 2. Cerrar el formulario sin esperar conexión a Internet.
-      Navigator.pop(context, vehiculo);
-
-      // 3. Intentar sincronizar en segundo plano. Si falla, el vehículo
-      // permanece en SQLite como pendiente para un proceso posterior.
-      unawaited(_sincronizarVehiculo(documento, vehiculo));
-    } catch (e) {
+      Navigator.pop(context, vehiculoGuardado);
+    } catch (error) {
       if (!mounted) return;
 
       setState(() {
@@ -736,18 +662,6 @@ class _RegistroVehiculoPageState
           ),
         ),
       );
-    }
-  }
-
-  Future<void> _sincronizarVehiculo(
-    DocumentReference<Map<String, dynamic>> documento,
-    Vehiculo vehiculo,
-  ) async {
-    try {
-      await documento.set(VehiculoDto(vehiculo).aFirestore());
-      await _vehiculoLocal.marcarComoSincronizado(vehiculo.id);
-    } catch (_) {
-      // No se elimina el registro local: seguirá pendiente de sincronización.
     }
   }
 
@@ -765,11 +679,7 @@ class _RegistroVehiculoPageState
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Icon(
-              Icons.directions_car,
-              size: 65,
-              color: colors.primary,
-            ),
+            Icon(Icons.directions_car, size: 65, color: colors.primary),
 
             const SizedBox(height: 12),
 
@@ -783,7 +693,7 @@ class _RegistroVehiculoPageState
 
             // TIPO DE VEHICULO
             DropdownButtonFormField<String>(
-              value: tipo,
+              initialValue: tipo,
               decoration: const InputDecoration(
                 labelText: 'Tipo de vehículo',
                 border: OutlineInputBorder(),
@@ -794,10 +704,7 @@ class _RegistroVehiculoPageState
                   value: 'Motocicleta',
                   child: Text('Motocicleta'),
                 ),
-                DropdownMenuItem(
-                  value: 'Automóvil',
-                  child: Text('Automóvil'),
-                ),
+                DropdownMenuItem(value: 'Automóvil', child: Text('Automóvil')),
               ],
               onChanged: (value) {
                 if (value != null) {
@@ -819,8 +726,7 @@ class _RegistroVehiculoPageState
                 prefixIcon: Icon(Icons.directions_car),
                 border: OutlineInputBorder(),
               ),
-              validator: (value) =>
-                  validarTexto(value, 'la marca'),
+              validator: (value) => validarTexto(value, 'la marca'),
             ),
 
             const SizedBox(height: 16),
@@ -864,8 +770,7 @@ class _RegistroVehiculoPageState
                   tooltip: 'Buscar modelo en el catálogo',
                 ),
               ),
-              validator: (value) =>
-                  validarTexto(value, 'el modelo'),
+              validator: (value) => validarTexto(value, 'el modelo'),
             ),
 
             const SizedBox(height: 16),
@@ -880,8 +785,7 @@ class _RegistroVehiculoPageState
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.badge),
               ),
-              validator: (value) =>
-                  validarTexto(value, 'la placa'),
+              validator: (value) => validarTexto(value, 'la placa'),
             ),
 
             const SizedBox(height: 16),
@@ -895,8 +799,7 @@ class _RegistroVehiculoPageState
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.palette),
               ),
-              validator: (value) =>
-                  validarTexto(value, 'el color'),
+              validator: (value) => validarTexto(value, 'el color'),
             ),
 
             const SizedBox(height: 16),
@@ -935,37 +838,24 @@ class _RegistroVehiculoPageState
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.settings),
               ),
-              validator: (value) =>
-                  validarTexto(value, 'el cilindraje'),
+              validator: (value) => validarTexto(value, 'el cilindraje'),
             ),
 
             const SizedBox(height: 16),
 
             // COMBUSTIBLE
             DropdownButtonFormField<String>(
-              value: combustible,
+              initialValue: combustible,
               decoration: const InputDecoration(
                 labelText: 'Tipo de combustible',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.local_gas_station),
               ),
               items: const [
-                DropdownMenuItem(
-                  value: 'Gasolina',
-                  child: Text('Gasolina'),
-                ),
-                DropdownMenuItem(
-                  value: 'Diésel',
-                  child: Text('Diésel'),
-                ),
-                DropdownMenuItem(
-                  value: 'Eléctrico',
-                  child: Text('Eléctrico'),
-                ),
-                DropdownMenuItem(
-                  value: 'Híbrido',
-                  child: Text('Híbrido'),
-                ),
+                DropdownMenuItem(value: 'Gasolina', child: Text('Gasolina')),
+                DropdownMenuItem(value: 'Diésel', child: Text('Diésel')),
+                DropdownMenuItem(value: 'Eléctrico', child: Text('Eléctrico')),
+                DropdownMenuItem(value: 'Híbrido', child: Text('Híbrido')),
               ],
               onChanged: (value) {
                 if (value != null) {
@@ -980,17 +870,14 @@ class _RegistroVehiculoPageState
 
             // TRANSMISION
             DropdownButtonFormField<String>(
-              value: transmision,
+              initialValue: transmision,
               decoration: const InputDecoration(
                 labelText: 'Transmisión',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.settings),
               ),
               items: const [
-                DropdownMenuItem(
-                  value: 'Manual',
-                  child: Text('Manual'),
-                ),
+                DropdownMenuItem(value: 'Manual', child: Text('Manual')),
                 DropdownMenuItem(
                   value: 'Automática',
                   child: Text('Automática'),
@@ -1024,8 +911,7 @@ class _RegistroVehiculoPageState
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.location_city),
               ),
-              validator: (value) =>
-                  validarTexto(value, 'la ciudad'),
+              validator: (value) => validarTexto(value, 'la ciudad'),
             ),
 
             const SizedBox(height: 24),
@@ -1039,18 +925,12 @@ class _RegistroVehiculoPageState
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.save),
-                label: Text(
-                  guardando ? 'Guardando...' : 'Guardar vehículo',
-                ),
+                label: Text(guardando ? 'Guardando...' : 'Guardar vehículo'),
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 16,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
             ),
@@ -1068,10 +948,7 @@ class _RegistroVehiculoPageState
 // ============================================================
 
 class _InformationCard extends StatelessWidget {
-  const _InformationCard({
-    required this.colors,
-    required this.vehiculo,
-  });
+  const _InformationCard({required this.colors, required this.vehiculo});
 
   final ColorScheme colors;
   final Vehiculo vehiculo;
@@ -1086,60 +963,36 @@ class _InformationCard extends StatelessWidget {
           children: [
             const Text(
               'Información general',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 16),
 
-            _GeneralInfo(
-              title: 'Tipo de vehículo',
-              value: vehiculo.tipo,
-            ),
+            _GeneralInfo(title: 'Tipo de vehículo', value: vehiculo.tipo),
 
             const Divider(),
 
-            _GeneralInfo(
-              title: 'Marca',
-              value: vehiculo.marca,
-            ),
+            _GeneralInfo(title: 'Marca', value: vehiculo.marca),
 
             const Divider(),
 
-            _GeneralInfo(
-              title: 'Modelo',
-              value: vehiculo.modelo,
-            ),
+            _GeneralInfo(title: 'Modelo', value: vehiculo.modelo),
 
             const Divider(),
 
-            _GeneralInfo(
-              title: 'Cilindraje',
-              value: vehiculo.cilindraje,
-            ),
+            _GeneralInfo(title: 'Cilindraje', value: vehiculo.cilindraje),
 
             const Divider(),
 
-            _GeneralInfo(
-              title: 'Combustible',
-              value: vehiculo.combustible,
-            ),
+            _GeneralInfo(title: 'Combustible', value: vehiculo.combustible),
 
             const Divider(),
 
-            _GeneralInfo(
-              title: 'Transmisión',
-              value: vehiculo.transmision,
-            ),
+            _GeneralInfo(title: 'Transmisión', value: vehiculo.transmision),
 
             const Divider(),
 
-            _GeneralInfo(
-              title: 'Color',
-              value: vehiculo.color,
-            ),
+            _GeneralInfo(title: 'Color', value: vehiculo.color),
           ],
         ),
       ),
@@ -1152,9 +1005,7 @@ class _InformationCard extends StatelessWidget {
 // ============================================================
 
 class _VehicleStatusCard extends StatelessWidget {
-  const _VehicleStatusCard({
-    required this.colors,
-  });
+  const _VehicleStatusCard({required this.colors});
 
   final ColorScheme colors;
 
@@ -1168,10 +1019,7 @@ class _VehicleStatusCard extends StatelessWidget {
           children: [
             const Text(
               'Estado del vehículo',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 16),
@@ -1211,10 +1059,7 @@ class _VehicleStatusCard extends StatelessWidget {
 // ============================================================
 
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({
-    required this.label,
-    required this.color,
-  });
+  const _StatusBadge({required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -1222,12 +1067,9 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 6,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -1263,30 +1105,20 @@ class _InfoItem extends StatelessWidget {
 
     return Column(
       children: [
-        Icon(
-          icon,
-          size: 30,
-          color: colors.primary,
-        ),
+        Icon(icon, size: 30, color: colors.primary),
 
         const SizedBox(height: 6),
 
         Text(
           title,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
         ),
 
         const SizedBox(height: 4),
 
         Text(
           subtitle,
-          style: TextStyle(
-            color: colors.onSurfaceVariant,
-            fontSize: 12,
-          ),
+          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
         ),
       ],
     );
@@ -1298,11 +1130,7 @@ class _InfoItem extends StatelessWidget {
 // ============================================================
 
 class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
+  const _QuickAction({required this.icon, required this.label, this.onTap});
 
   final IconData icon;
   final String label;
@@ -1320,10 +1148,7 @@ class _QuickAction extends StatelessWidget {
           children: [
             CircleAvatar(
               backgroundColor: colors.primaryContainer,
-              child: Icon(
-                icon,
-                color: colors.onPrimaryContainer,
-              ),
+              child: Icon(icon, color: colors.onPrimaryContainer),
             ),
 
             const SizedBox(height: 6),
@@ -1345,10 +1170,7 @@ class _QuickAction extends StatelessWidget {
 // ============================================================
 
 class _GeneralInfo extends StatelessWidget {
-  const _GeneralInfo({
-    required this.title,
-    required this.value,
-  });
+  const _GeneralInfo({required this.title, required this.value});
 
   final String title;
   final String value;
@@ -1361,20 +1183,13 @@ class _GeneralInfo extends StatelessWidget {
         Text(
           title,
           style: TextStyle(
-            color: Theme.of(context)
-                .colorScheme
-                .onSurfaceVariant,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
 
         const SizedBox(height: 4),
 
-        Text(
-          value,
-          style: const TextStyle(
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
       ],
     );
   }
@@ -1402,20 +1217,12 @@ class _StatusItem extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        border: Border.all(
-          color: Theme.of(context)
-              .colorScheme
-              .outlineVariant,
-        ),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         children: [
-          Icon(
-            icon,
-            color: color,
-            size: 30,
-          ),
+          Icon(icon, color: color, size: 30),
 
           const SizedBox(height: 6),
 
@@ -1425,10 +1232,7 @@ class _StatusItem extends StatelessWidget {
 
           Text(
             status,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: color, fontWeight: FontWeight.bold),
           ),
         ],
       ),
