@@ -107,10 +107,15 @@ Desde el inicio se pensó que DriveWise fuera una aplicación sencilla: entrar, 
 - Guardar el token de Firebase en almacenamiento seguro y eliminarlo al cerrar la sesión.
 - Consultar información desde la nube y mantener copias locales en los módulos que cuentan con esa integración.
 
-**Funciones que todavía hacen falta o están incompletas:**
+**Funciones recortadas del alcance (solo se diseñaron como mockup):**
 
-- Una pantalla de perfil donde el usuario pueda consultar y actualizar sus datos.
-- Un registro propio de cargas de combustible. El formulario del vehículo sí guarda el tipo de combustible, pero eso no es lo mismo que llevar un historial de cargas, litros, precio y fecha.
+- Pantalla de perfil para consultar y actualizar los datos del usuario (RF-13).
+- Registro e historial de cargas de combustible (RF-07). El formulario del vehículo sí guarda el tipo de combustible.
+
+Se dejaron fuera de la demo para priorizar lo que pide el entregable final: persistencia en la nube y en el teléfono, funcionamiento sin conexión y arquitectura por capas.
+
+**Funciones que todavía están incompletas:**
+
 - Recordatorios para revisión técnico-mecánica, otros seguros, cambio de aceite y llantas.
 - Asociar un registro de SOAT a cada vehículo, en lugar de manejar un único registro por usuario.
 - Programar el aviso del SOAT para que se active en una fecha determinada, incluso cuando el usuario no haya abierto la aplicación.
@@ -122,22 +127,24 @@ Esta separación es importante para no presentar como terminado algo que todaví
 
 La siguiente tabla recoge lo que DriveWise debe permitir hacer y el estado que tiene cada punto en la versión revisada de `main`. Así queda más claro qué se puede probar hoy y qué todavía hace parte de los pendientes.
 
-| ID | Requerimiento funcional | Estado actual |
-|---|---|---|
-| RF-01 | El usuario podrá ingresar a la aplicación desde la pantalla de inicio de sesión. | Implementado con Firebase Authentication. |
-| RF-02 | El usuario podrá crear una cuenta para utilizar la aplicación. | Implementado con correo y contraseña. |
-| RF-03 | El usuario podrá registrar la información de uno o varios vehículos. | Implementado; el formulario guarda primero una copia local y luego intenta enviarla a Firestore. |
-| RF-04 | El usuario podrá consultar la información de sus vehículos. | Implementado. Hay consulta en Firestore y respaldo local en el módulo Mi vehículo; el flujo completo sin conexión todavía requiere pruebas adicionales. |
-| RF-05 | El usuario podrá registrar gastos asociados a su vehículo. | Implementado con Firestore y copia local en SQLite. |
-| RF-06 | El usuario podrá consultar los gastos registrados y el total acumulado. | Implementado. La pantalla escucha los cambios de Firestore y muestra el aviso de datos en caché cuando corresponde. |
-| RF-07 | El usuario podrá registrar y consultar cargas de combustible. | **Recortado.** Solo se diseñó como mockup; quedó fuera del alcance de la demo para priorizar la persistencia nube/teléfono, el modo sin conexión y la arquitectura por capas. El tipo de combustible sí se guarda como dato del vehículo. |
-| RF-08 | El usuario podrá registrar y consultar mantenimientos realizados o pendientes. | Implementado con SQLite y Firestore mediante un coordinador de repositorios. Falta ampliar las pruebas del funcionamiento sin conexión. |
-| RF-09 | El usuario podrá guardar, consultar, editar y eliminar documentos del vehículo. | Implementado con SQLite y Firestore; permite adjuntar imágenes y PDF. |
-| RF-10 | El sistema mostrará recordatorios relacionados con fechas importantes. | Parcial. El recordatorio del SOAT está implementado; los demás aparecen como próximos. |
-| RF-11 | El usuario podrá consultar el historial de información de su vehículo. | Parcial. Hay historial de gastos y mantenimientos, pero no un historial general que reúna todos los eventos del vehículo. |
-| RF-12 | El usuario podrá seleccionar entre el tema claro y el tema oscuro. | Implementado. La preferencia queda guardada en el dispositivo. |
-| RF-13 | El usuario podrá consultar y actualizar la información de su perfil. | **Recortado.** Solo se diseñó como mockup (P-10); quedó fuera del alcance de la demo por la misma priorización. El nombre del perfil sí se guarda al registrarse y se muestra en el saludo del inicio. |
-| RF-14 | El usuario podrá registrar el SOAT de cada vehículo. | Parcial. El módulo ya utiliza SQLite y Firestore mediante un coordinador, pero la pantalla todavía no completa la gestión independiente por vehículo. |
+La prioridad sigue este criterio: **Alta** para lo que forma el flujo principal (cuenta, vehículos, gastos, mantenimientos, documentos y aviso del SOAT); **Media** para lo que mejora la experiencia pero no bloquea el flujo; **Baja** para lo que solo se diseñó como mockup y se recortó del alcance.
+
+| ID | Requerimiento funcional | Prioridad | Estado actual |
+|---|---|---|---|
+| RF-01 | El usuario podrá ingresar a la aplicación desde la pantalla de inicio de sesión. | Alta | Implementado con Firebase Authentication. |
+| RF-02 | El usuario podrá crear una cuenta para utilizar la aplicación. | Alta | Implementado con correo y contraseña. |
+| RF-03 | El usuario podrá registrar la información de uno o varios vehículos. | Alta | Implementado; el formulario guarda primero una copia local y luego intenta enviarla a Firestore. |
+| RF-04 | El usuario podrá consultar la información de sus vehículos. | Alta | Implementado. Hay consulta en Firestore y respaldo local en el módulo Mi vehículo; el flujo completo sin conexión todavía requiere pruebas adicionales. |
+| RF-05 | El usuario podrá registrar gastos asociados a su vehículo. | Alta | Implementado con Firestore y copia local en SQLite. |
+| RF-06 | El usuario podrá consultar los gastos registrados y el total acumulado. | Alta | Implementado. La pantalla escucha los cambios de Firestore y muestra el aviso de datos en caché cuando corresponde. |
+| RF-07 | El usuario podrá registrar y consultar cargas de combustible. | Baja | **Recortado.** Solo se diseñó como mockup; quedó fuera del alcance de la demo para priorizar la persistencia nube/teléfono, el modo sin conexión y la arquitectura por capas. El tipo de combustible sí se guarda como dato del vehículo. |
+| RF-08 | El usuario podrá registrar y consultar mantenimientos realizados o pendientes. | Alta | Implementado con SQLite y Firestore mediante un coordinador de repositorios. Falta ampliar las pruebas del funcionamiento sin conexión. |
+| RF-09 | El usuario podrá guardar, consultar, editar y eliminar documentos del vehículo. | Alta | Implementado con SQLite y Firestore; permite adjuntar imágenes y PDF. |
+| RF-10 | El sistema mostrará recordatorios relacionados con fechas importantes. | Alta | Parcial. El recordatorio del SOAT está implementado; los demás aparecen como próximos. |
+| RF-11 | El usuario podrá consultar el historial de información de su vehículo. | Media | Parcial. Hay historial de gastos y mantenimientos, pero no un historial general que reúna todos los eventos del vehículo. |
+| RF-12 | El usuario podrá seleccionar entre el tema claro y el tema oscuro. | Media | Implementado. La preferencia queda guardada en el dispositivo. |
+| RF-13 | El usuario podrá consultar y actualizar la información de su perfil. | Baja | **Recortado.** Solo se diseñó como mockup (P-10); quedó fuera del alcance de la demo por la misma priorización. El nombre del perfil sí se guarda al registrarse y se muestra en el saludo del inicio. |
+| RF-14 | El usuario podrá registrar el SOAT de cada vehículo. | Media | Parcial. El módulo ya utiliza SQLite y Firestore mediante un coordinador, pero la pantalla todavía no completa la gestión independiente por vehículo. |
 
 ## 8. Requerimientos no funcionales
 
