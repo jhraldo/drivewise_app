@@ -4,11 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 
 import '../../domain/entities/documento.dart';
-
-import '../../data/firestore/firestore_documento_repository.dart';
-import '../../data/sqlite/sqlite_documento_repository.dart';
-import '../../data/repositories/documento_repository_coordinador.dart';
-import '../../data/services/documento_archivo_service.dart';
+import '../../domain/entities/documento_archivo.dart';
+import '../../domain/repositories/archivos_repository.dart';
+import '../../domain/repositories/documento_repository.dart';
 
 class DocumentosPage extends StatefulWidget {
 
@@ -16,9 +14,18 @@ class DocumentosPage extends StatefulWidget {
 
     super.key,
 
+    required this.repositorio,
+
+    required this.archivos,
+
     required this.vehiculoId,
 
   });
+
+  // Contratos del dominio: las implementaciones las crea main.dart.
+  final DocumentoRepository repositorio;
+
+  final ArchivosRepository archivos;
 
   final String vehiculoId;
 
@@ -30,11 +37,9 @@ class DocumentosPage extends StatefulWidget {
 
 class _DocumentosPageState extends State<DocumentosPage> {
 
-  DocumentoRepositoryCoordinador? _repositorio;
+  DocumentoRepository? _repositorio;
 
-  final DocumentoArchivoService _archivoService =
-
-      DocumentoArchivoService();
+  ArchivosRepository get _archivoService => widget.archivos;
 
   List<Documento> _documentos = [];
 
@@ -52,23 +57,13 @@ class _DocumentosPageState extends State<DocumentosPage> {
 
   }
 
-  // Inicializa SQLite y conecta los repositorios.
+  // Toma el repositorio recibido y carga los documentos.
 
   Future<void> _inicializar() async {
 
     try {
 
-      final sqlite = await SqliteDocumentoRepository.abrir();
-
-      final repositorio = DocumentoRepositoryCoordinador(
-
-        firestore: FirestoreDocumentoRepository(),
-
-        sqlite: sqlite,
-
-      );
-
-      _repositorio = repositorio;
+      _repositorio = widget.repositorio;
 
       await _cargarDocumentos();
 
@@ -608,11 +603,7 @@ class _DocumentosPageState extends State<DocumentosPage> {
         documento.soporteUrl != null;
 
     final nombreArchivo = documento.soporteNombre ??
-        (documento.soporteLocalPath == null
-            ? null
-            : documento.soporteLocalPath!
-                .split(RegExp(r'[/\\]'))
-                .last);
+        documento.soporteLocalPath?.split(RegExp(r'[/\\]')).last;
 
     final estado = documento.estado;
 
@@ -767,7 +758,7 @@ class _FormularioDocumento extends StatefulWidget {
 
   final String vehiculoId;
 
-  final DocumentoArchivoService archivoService;
+  final ArchivosRepository archivoService;
 
   final Documento? documento;
 
@@ -1021,9 +1012,7 @@ class _FormularioDocumentoState extends State<_FormularioDocumento> {
   Widget build(BuildContext context) {
 
     final nombreArchivo = _soporteNombre ??
-        (_soporteLocalPath == null
-            ? null
-            : _soporteLocalPath!.split(RegExp(r'[/\\]')).last);
+        _soporteLocalPath?.split(RegExp(r'[/\\]')).last;
 
     return AlertDialog(
 

@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../data/models/mantenimiento.dart';
-import '../../data/firestore/firestore_mantenimiento_repository.dart';
-import '../../data/sqlite/sqlite_mantenimiento_repository.dart';
-import '../../data/repositories/mantenimiento_repository_coordinador.dart';
+import '../../domain/entities/mantenimiento.dart';
+import '../../domain/repositories/mantenimiento_repository.dart';
 
 class MantenimientoPage extends StatefulWidget {
   const MantenimientoPage({
     super.key,
+    required this.repositorio,
     required this.vehiculoId,
     required this.marca,
     required this.modelo,
@@ -16,6 +15,8 @@ class MantenimientoPage extends StatefulWidget {
     required this.kilometraje,
   });
 
+  // Contrato del dominio: la implementación concreta la crea main.dart.
+  final MantenimientoRepository repositorio;
   final String vehiculoId;
   final String marca;
   final String modelo;
@@ -28,7 +29,7 @@ class MantenimientoPage extends StatefulWidget {
 }
 
 class _MantenimientoPageState extends State<MantenimientoPage> {
-  late final MantenimientoRepositoryCoordinador _repositorio;
+  MantenimientoRepository get _repositorio => widget.repositorio;
 
   List<Mantenimiento> _mantenimientos = [];
 
@@ -38,11 +39,6 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
   @override
   void initState() {
     super.initState();
-
-    _repositorio = MantenimientoRepositoryCoordinador(
-      firestore: FirestoreMantenimientoRepository(),
-      sqlite: SqliteMantenimientoRepository(),
-    );
 
     _cargarMantenimientos();
   }

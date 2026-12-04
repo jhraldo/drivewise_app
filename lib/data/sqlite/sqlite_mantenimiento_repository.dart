@@ -4,7 +4,8 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 
-import '../models/mantenimiento.dart';
+import '../../domain/entities/mantenimiento.dart';
+import '../dtos/mantenimiento_dto.dart';
 
 class SqliteMantenimientoRepository {
   Database? _database;
@@ -71,7 +72,7 @@ class SqliteMantenimientoRepository {
     await db.insert(
       'mantenimientos',
       {
-        ...mantenimiento.toMap(),
+        ...MantenimientoDto(mantenimiento).aFila(),
         'pendiente_sincronizacion': 1,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -110,7 +111,7 @@ class SqliteMantenimientoRepository {
       await txn.insert(
         'mantenimientos',
         {
-          ...mantenimiento.toMap(),
+          ...MantenimientoDto(mantenimiento).aFila(),
           'pendiente_sincronizacion': 0,
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
@@ -132,7 +133,7 @@ class SqliteMantenimientoRepository {
     );
 
     return resultado
-        .map((fila) => Mantenimiento.fromMap(fila))
+        .map((fila) => MantenimientoDto.desdeFila(fila).aEntidad())
         .toList();
   }
 
@@ -146,7 +147,7 @@ class SqliteMantenimientoRepository {
     );
 
     return resultado
-        .map((fila) => Mantenimiento.fromMap(fila))
+        .map((fila) => MantenimientoDto.desdeFila(fila).aEntidad())
         .toList();
   }
 
@@ -161,7 +162,7 @@ class SqliteMantenimientoRepository {
     );
 
     return resultado
-        .map((fila) => Mantenimiento.fromMap(fila))
+        .map((fila) => MantenimientoDto.desdeFila(fila).aEntidad())
         .toList();
   }
 

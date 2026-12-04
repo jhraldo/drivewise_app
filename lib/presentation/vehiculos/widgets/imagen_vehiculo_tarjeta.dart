@@ -10,12 +10,15 @@ import '../view_models/imagen_vehiculo_view_model.dart';
 // Al usarla se le da una key con el id del vehículo, para que la imagen
 // se vuelva a buscar cuando el usuario cambia de vehículo.
 class ImagenVehiculoTarjeta extends StatefulWidget {
+  // Se crea una sola vez en main.dart y llega por constructor.
+  final ImagenesRepository imagenes;
   final String marca;
   final String modelo;
   final bool esMotocicleta;
 
   const ImagenVehiculoTarjeta({
     super.key,
+    required this.imagenes,
     required this.marca,
     required this.modelo,
     required this.esMotocicleta,
@@ -32,7 +35,7 @@ class _ImagenVehiculoTarjetaState extends State<ImagenVehiculoTarjeta> {
   void initState() {
     super.initState();
     _viewModel = ImagenVehiculoViewModel(
-      ImagenesRepository(WikipediaService()),
+      widget.imagenes,
       marca: widget.marca,
       modelo: widget.modelo,
     );

@@ -6,8 +6,8 @@ import '../documentos/documentos_page.dart';
 import '../mantenimiento/mantenimiento.dart';
 
 import '../../data/repositories/catalogo_repository.dart';
+import '../../data/repositories/imagenes_repository.dart';
 import '../../data/repositories/llamados_repository.dart';
-import '../../data/services/nhtsa_service.dart';
 
 import '../catalogo/view_models/catalogo_view_model.dart';
 import '../catalogo/widgets/seleccionar_modelo_pantalla.dart';
@@ -17,6 +17,9 @@ import 'widgets/imagen_vehiculo_tarjeta.dart';
 
 import '../../domain/entities/vehiculo.dart';
 import '../../domain/entities/lista_vehiculos.dart';
+import '../../domain/repositories/archivos_repository.dart';
+import '../../domain/repositories/documento_repository.dart';
+import '../../domain/repositories/mantenimiento_repository.dart';
 import '../../domain/repositories/vehiculos_persistencia_repository.dart';
 // ============================================================
 // PANTALLA PRINCIPAL: MI VEHICULO
@@ -26,10 +29,25 @@ class MiVehiculoPage extends StatefulWidget {
   const MiVehiculoPage({
     super.key,
     required this.vehiculosRepository,
+    required this.mantenimientoRepository,
+    required this.documentoRepository,
+    required this.archivosRepository,
+    required this.catalogoRepository,
+    required this.llamadosRepository,
+    required this.imagenesRepository,
     this.vehiculoInicial,
   });
 
   final VehiculosPersistenciaRepository vehiculosRepository;
+  final MantenimientoRepository mantenimientoRepository;
+  final DocumentoRepository documentoRepository;
+  final ArchivosRepository archivosRepository;
+
+  // Repositorios de las APIs (NHTSA y Wikipedia), creados en main.dart.
+  final CatalogoRepository catalogoRepository;
+  final LlamadosRepository llamadosRepository;
+  final ImagenesRepository imagenesRepository;
+
   final Vehiculo? vehiculoInicial;
 
   @override
@@ -152,6 +170,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
       MaterialPageRoute(
         builder: (context) => RegistroVehiculoPage(
           vehiculosRepository: widget.vehiculosRepository,
+          catalogoRepository: widget.catalogoRepository,
         ),
       ),
     );
@@ -313,6 +332,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                 // Foto del modelo desde Wikipedia (ícono si no hay foto).
                 ImagenVehiculoTarjeta(
                   key: ValueKey(vehiculo.id),
+                  imagenes: widget.imagenesRepository,
                   marca: vehiculo.marca,
                   modelo: vehiculo.modelo,
                   esMotocicleta: vehiculo.tipo == 'Motocicleta',
@@ -410,6 +430,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                       context,
                       MaterialPageRoute(
                         builder: (context) => MantenimientoPage(
+                          repositorio: widget.mantenimientoRepository,
                           vehiculoId: vehiculo.id,
                           marca: vehiculo.marca,
                           modelo: vehiculo.modelo,
@@ -433,8 +454,11 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) =>
-                            DocumentosPage(vehiculoId: vehiculo.id),
+                        builder: (context) => DocumentosPage(
+                          repositorio: widget.documentoRepository,
+                          archivos: widget.archivosRepository,
+                          vehiculoId: vehiculo.id,
+                        ),
                       ),
                     );
                   },
@@ -461,7 +485,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                 MaterialPageRoute(
                   builder: (context) => LlamadosPantalla(
                     viewModel: LlamadosViewModel(
-                      LlamadosRepository(NhtsaService()),
+                      widget.llamadosRepository,
                       marca: vehiculo.marca,
                       modelo: vehiculo.modelo,
                       anio: vehiculo.anio,
@@ -506,9 +530,11 @@ class RegistroVehiculoPage extends StatefulWidget {
   const RegistroVehiculoPage({
     super.key,
     required this.vehiculosRepository,
+    required this.catalogoRepository,
   });
 
   final VehiculosPersistenciaRepository vehiculosRepository;
+  final CatalogoRepository catalogoRepository;
 
   @override
   State<RegistroVehiculoPage> createState() => _RegistroVehiculoPageState();
@@ -576,7 +602,7 @@ class _RegistroVehiculoPageState extends State<RegistroVehiculoPage> {
       MaterialPageRoute(
         builder: (context) => SeleccionarModeloPantalla(
           viewModel: CatalogoViewModel(
-            CatalogoRepository(NhtsaService()),
+            widget.catalogoRepository,
             marca: marca,
             anio: anio,
             esMotocicleta: tipo == 'Motocicleta',

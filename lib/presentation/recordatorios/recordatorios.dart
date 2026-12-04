@@ -2,17 +2,19 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/soat.dart';
+import '../../domain/repositories/avisos_repository.dart';
 import '../../domain/repositories/soat_repository.dart';
-import '../../data/services/avisos.dart';
 
 import '../documentos/detalle_soat.dart';
 
 class RecordatoriosPage extends StatefulWidget {
   final SoatRepository soatRepository;
+  final AvisosRepository avisos;
 
   const RecordatoriosPage({
     super.key,
     required this.soatRepository,
+    required this.avisos,
   });
 
   @override
@@ -74,7 +76,7 @@ class _RecordatoriosPageState extends State<RecordatoriosPage> {
     final mensaje = resultado.descripcionVencimiento;
 
     try {
-      await avisarSoat(titulo, mensaje);
+      await widget.avisos.avisar(titulo, mensaje);
     } catch (_) {
       // Un fallo de notificación no impide mostrar la alerta.
     }
