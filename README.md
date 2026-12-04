@@ -132,7 +132,8 @@ drivewise_app/
 │
 ├── docs/
 │   ├── definicion.md
-│   └── pantallas/
+│   ├── mockup/
+│   └── presentacion/
 │
 ├── lib/
 │   ├── main.dart
