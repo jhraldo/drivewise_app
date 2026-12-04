@@ -1,9 +1,10 @@
 
-import '../models/mantenimiento.dart';
+import '../../domain/entities/mantenimiento.dart';
+import '../../domain/repositories/mantenimiento_repository.dart';
 import '../firestore/firestore_mantenimiento_repository.dart';
 import '../sqlite/sqlite_mantenimiento_repository.dart';
 
-class MantenimientoRepositoryCoordinador {
+class MantenimientoRepositoryCoordinador implements MantenimientoRepository {
   MantenimientoRepositoryCoordinador({
     required this.firestore,
     required this.sqlite,
@@ -45,6 +46,7 @@ class MantenimientoRepositoryCoordinador {
   }
 
   // Consultar mantenimientos priorizando la información local.
+  @override
   Future<List<Mantenimiento>> obtenerPorVehiculo(
     String vehiculoId,
   ) async {
@@ -66,6 +68,7 @@ class MantenimientoRepositoryCoordinador {
   }
 
   // Guardar primero localmente y después sincronizar.
+  @override
   Future<void> guardar(Mantenimiento mantenimiento) async {
     await sqlite.guardar(mantenimiento);
 
@@ -79,6 +82,7 @@ class MantenimientoRepositoryCoordinador {
   }
 
   // Eliminar localmente y después sincronizar.
+  @override
   Future<void> eliminar(
     String mantenimientoId,
     String vehiculoId,

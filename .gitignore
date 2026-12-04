@@ -46,3 +46,6 @@ app.*.map.json
 # Archivos generados y respaldos locales
 /android/build/
 pubspec.lock.backup
+
+# Archivos temporales de Office (se crean al abrir un .pptx o .docx)
+~$*

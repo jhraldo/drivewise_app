@@ -1,15 +1,28 @@
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:drivewise_app/data/repositories/catalogo_repository.dart';
+import 'package:drivewise_app/data/repositories/imagenes_repository.dart';
+import 'package:drivewise_app/data/repositories/llamados_repository.dart';
+import 'package:drivewise_app/data/services/nhtsa_service.dart';
+import 'package:drivewise_app/data/services/wikipedia_service.dart';
+
+import 'package:drivewise_app/domain/entities/documento.dart';
+import 'package:drivewise_app/domain/entities/documento_archivo.dart';
 import 'package:drivewise_app/domain/entities/usuario.dart';
 import 'package:drivewise_app/domain/entities/gasto.dart';
 import 'package:drivewise_app/domain/entities/lista_gastos.dart';
 import 'package:drivewise_app/domain/entities/lista_vehiculos.dart';
+import 'package:drivewise_app/domain/entities/mantenimiento.dart';
 import 'package:drivewise_app/domain/entities/soat.dart';
 import 'package:drivewise_app/domain/entities/vehiculo.dart';
 
+import 'package:drivewise_app/domain/repositories/archivos_repository.dart';
+import 'package:drivewise_app/domain/repositories/avisos_repository.dart';
 import 'package:drivewise_app/domain/repositories/cuenta_repository.dart';
+import 'package:drivewise_app/domain/repositories/documento_repository.dart';
 import 'package:drivewise_app/domain/repositories/gastos_repository.dart';
+import 'package:drivewise_app/domain/repositories/mantenimiento_repository.dart';
 import 'package:drivewise_app/domain/repositories/soat_repository.dart';
 import 'package:drivewise_app/domain/repositories/vehiculos_persistencia_repository.dart';
 
@@ -110,6 +123,53 @@ class SoatFalso implements SoatRepository {
   }
 }
 
+class MantenimientosFalsos implements MantenimientoRepository {
+  @override
+  Future<List<Mantenimiento>> obtenerPorVehiculo(String vehiculoId) async {
+    return [];
+  }
+
+  @override
+  Future<void> guardar(Mantenimiento mantenimiento) async {}
+
+  @override
+  Future<void> eliminar(String mantenimientoId, String vehiculoId) async {}
+}
+
+class DocumentosFalsos implements DocumentoRepository {
+  @override
+  Future<List<Documento>> obtenerPorVehiculo(String vehiculoId) async => [];
+
+  @override
+  Future<void> guardar(Documento documento) async {}
+
+  @override
+  Future<void> actualizar(Documento documento) async {}
+
+  @override
+  Future<void> eliminar(String documentoId, String vehiculoId) async {}
+}
+
+class ArchivosFalsos implements ArchivosRepository {
+  @override
+  Future<DocumentoArchivo?> seleccionarPdf() async => null;
+
+  @override
+  Future<DocumentoArchivo?> seleccionarFotografia() async => null;
+
+  @override
+  Future<DocumentoArchivo?> tomarFotografia() async => null;
+}
+
+class AvisosFalsos implements AvisosRepository {
+  final enviados = <String>[];
+
+  @override
+  Future<void> avisar(String titulo, String mensaje) async {
+    enviados.add(titulo);
+  }
+}
+
 void main() {
   testWidgets('DriveWise inicia correctamente', (WidgetTester tester) async {
     final vehiculosRepository = VehiculosPersistenciaFalsos();
@@ -123,6 +183,14 @@ void main() {
         gastosRepository: GastosFalsos(),
         vehiculosRepository: vehiculosRepository,
         soatRepository: SoatFalso(),
+        mantenimientoRepository: MantenimientosFalsos(),
+        documentoRepository: DocumentosFalsos(),
+        archivosRepository: ArchivosFalsos(),
+        // No hacen peticiones: la prueba se queda en la pantalla de login.
+        catalogoRepository: CatalogoRepository(NhtsaService()),
+        llamadosRepository: LlamadosRepository(NhtsaService()),
+        imagenesRepository: ImagenesRepository(WikipediaService()),
+        avisos: AvisosFalsos(),
       ),
     );
 

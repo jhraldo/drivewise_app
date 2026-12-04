@@ -2,7 +2,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../models/mantenimiento.dart';
+import '../../domain/entities/mantenimiento.dart';
+import '../dtos/mantenimiento_dto.dart';
 
 class FirestoreMantenimientoRepository {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -33,42 +34,23 @@ class FirestoreMantenimientoRepository {
         .orderBy('fecha', descending: true)
         .get();
 
-    return consulta.docs.map((doc) {
-      return Mantenimiento.fromMap({
-        ...doc.data(),
-        'id': doc.id,
-        'vehiculo_id': vehiculoId,
-        'pendiente_sincronizacion': 0,
-      });
-    }).toList();
+    return consulta.docs
+        .map((doc) => MantenimientoDto.desdeFirestore(doc, vehiculoId).aEntidad())
+        .toList();
   }
 
   // Guardar un mantenimiento en Firestore.
   Future<void> guardar(Mantenimiento mantenimiento) async {
     await _coleccion(mantenimiento.vehiculoId)
         .doc(mantenimiento.id)
-        .set({
-      'tipo': mantenimiento.tipo,
-      'descripcion': mantenimiento.descripcion,
-      'fecha': mantenimiento.fecha,
-      'kilometraje': mantenimiento.kilometraje,
-      'costo': mantenimiento.costo,
-      'taller': mantenimiento.taller,
-    });
+        .set(MantenimientoDto(mantenimiento).aFirestore());
   }
 
   // Actualizar un mantenimiento existente.
   Future<void> actualizar(Mantenimiento mantenimiento) async {
     await _coleccion(mantenimiento.vehiculoId)
         .doc(mantenimiento.id)
-        .update({
-      'tipo': mantenimiento.tipo,
-      'descripcion': mantenimiento.descripcion,
-      'fecha': mantenimiento.fecha,
-      'kilometraje': mantenimiento.kilometraje,
-      'costo': mantenimiento.costo,
-      'taller': mantenimiento.taller,
-    });
+        .update(MantenimientoDto(mantenimiento).aFirestore());
   }
 
   // Eliminar un mantenimiento de Firestore.

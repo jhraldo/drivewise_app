@@ -1,12 +1,19 @@
 
 import 'package:flutter/material.dart';
 
+import '../../data/repositories/catalogo_repository.dart';
+import '../../data/repositories/imagenes_repository.dart';
+import '../../data/repositories/llamados_repository.dart';
+
 import '../../domain/entities/vehiculo.dart';
+import '../../domain/repositories/archivos_repository.dart';
+import '../../domain/repositories/avisos_repository.dart';
+import '../../domain/repositories/documento_repository.dart';
 import '../../domain/repositories/gastos_repository.dart';
+import '../../domain/repositories/mantenimiento_repository.dart';
 import '../../domain/repositories/vehiculos_persistencia_repository.dart';
 import '../../domain/repositories/soat_repository.dart';
 
-import '../../data/services/avisos.dart';
 
 import '../gastos/gastos.dart';
 import '../recordatorios/recordatorios.dart';
@@ -18,7 +25,14 @@ class InicioPantalla extends StatefulWidget {
   final InicioViewModel viewModel;
   final GastosRepository gastosRepository;
   final VehiculosPersistenciaRepository vehiculosRepository;
+  final MantenimientoRepository mantenimientoRepository;
+  final DocumentoRepository documentoRepository;
+  final ArchivosRepository archivosRepository;
+  final CatalogoRepository catalogoRepository;
+  final LlamadosRepository llamadosRepository;
+  final ImagenesRepository imagenesRepository;
   final SoatRepository soatRepository;
+  final AvisosRepository avisos;
   final bool temaOscuro;
   final ValueChanged<bool> onCambiarTema;
   final String nombreUsuario;
@@ -29,7 +43,14 @@ class InicioPantalla extends StatefulWidget {
     required this.viewModel,
     required this.gastosRepository,
     required this.vehiculosRepository,
+    required this.mantenimientoRepository,
+    required this.documentoRepository,
+    required this.archivosRepository,
+    required this.catalogoRepository,
+    required this.llamadosRepository,
+    required this.imagenesRepository,
     required this.soatRepository,
+    required this.avisos,
     required this.temaOscuro,
     required this.onCambiarTema,
     required this.nombreUsuario,
@@ -82,7 +103,7 @@ class _InicioPantallaState extends State<InicioPantalla> {
       final mensaje = soat.descripcionVencimiento;
 
       // Enviar notificación local.
-      await avisarSoat(titulo, mensaje);
+      await widget.avisos.avisar(titulo, mensaje);
 
       if (!mounted) return;
 
@@ -150,6 +171,7 @@ class _InicioPantallaState extends State<InicioPantalla> {
             onTap: () => _abrir(
               RecordatoriosPage(
                 soatRepository: widget.soatRepository,
+                avisos: widget.avisos,
               ),
             ),
           ),
@@ -164,6 +186,7 @@ class _InicioPantallaState extends State<InicioPantalla> {
       MaterialPageRoute(
         builder: (context) => RegistroVehiculoPage(
           vehiculosRepository: widget.vehiculosRepository,
+          catalogoRepository: widget.catalogoRepository,
         ),
       ),
     );
@@ -177,6 +200,12 @@ class _InicioPantallaState extends State<InicioPantalla> {
     _abrir(
       MiVehiculoPage(
         vehiculosRepository: widget.vehiculosRepository,
+        mantenimientoRepository: widget.mantenimientoRepository,
+        documentoRepository: widget.documentoRepository,
+        archivosRepository: widget.archivosRepository,
+        catalogoRepository: widget.catalogoRepository,
+        llamadosRepository: widget.llamadosRepository,
+        imagenesRepository: widget.imagenesRepository,
         vehiculoInicial: resultado,
       ),
     );
@@ -574,6 +603,12 @@ class _InicioPantallaState extends State<InicioPantalla> {
       onTap: () => _abrir(
         MiVehiculoPage(
           vehiculosRepository: widget.vehiculosRepository,
+          mantenimientoRepository: widget.mantenimientoRepository,
+          documentoRepository: widget.documentoRepository,
+          archivosRepository: widget.archivosRepository,
+          catalogoRepository: widget.catalogoRepository,
+          llamadosRepository: widget.llamadosRepository,
+          imagenesRepository: widget.imagenesRepository,
           vehiculoInicial: vehiculo,
         ),
       ),

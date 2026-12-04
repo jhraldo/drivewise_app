@@ -1,26 +1,17 @@
 
-import 'dart:typed_data';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 
-// Representa un archivo seleccionado por el usuario.
-class DocumentoArchivo {
-  const DocumentoArchivo({
-    required this.bytes,
-    required this.nombre,
-    required this.mimeType,
-  });
+import '../../domain/entities/documento_archivo.dart';
+import '../../domain/repositories/archivos_repository.dart';
 
-  final Uint8List bytes;
-  final String nombre;
-  final String mimeType;
-}
-
-class DocumentoArchivoService {
+// Elige PDF o fotos con file_picker e image_picker.
+// Cumple el contrato ArchivosRepository del dominio.
+class DocumentoArchivoService implements ArchivosRepository {
   final ImagePicker _imagePicker = ImagePicker();
 
   // Selecciona un archivo PDF.
+  @override
   Future<DocumentoArchivo?> seleccionarPdf() async {
     final archivo = await FilePicker.pickFile(
       type: FileType.custom,
@@ -45,6 +36,7 @@ class DocumentoArchivoService {
   }
 
   // Selecciona una fotografía de la galería.
+  @override
   Future<DocumentoArchivo?> seleccionarFotografia() async {
     final imagen = await _imagePicker.pickImage(
       source: ImageSource.gallery,
@@ -59,6 +51,7 @@ class DocumentoArchivoService {
   }
 
   // Toma una fotografía utilizando la cámara.
+  @override
   Future<DocumentoArchivo?> tomarFotografia() async {
     final imagen = await _imagePicker.pickImage(
       source: ImageSource.camera,

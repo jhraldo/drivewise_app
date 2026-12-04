@@ -1,5 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import '../../domain/repositories/avisos_repository.dart';
+
 // ============================================================
 // NOTIFICACIONES LOCALES
 // ============================================================
@@ -40,4 +42,13 @@ Future<void> avisarSoat(String titulo, String mensaje) async {
     body: mensaje,
     notificationDetails: const NotificationDetails(android: detalle),
   );
+}
+
+// Implementación del contrato AvisosRepository con las notificaciones
+// locales. Las pantallas reciben el contrato, no este archivo.
+class AvisosLocales implements AvisosRepository {
+  @override
+  Future<void> avisar(String titulo, String mensaje) {
+    return avisarSoat(titulo, mensaje);
+  }
 }

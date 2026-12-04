@@ -10,21 +10,37 @@ import 'data/firestore/firebase_cuenta_repository.dart';
 import 'data/firestore/firestore_gastos_repository.dart';
 import 'data/firestore/firestore_vehiculos_repository.dart';
 import 'data/firestore/firestore_soat_repository.dart';
+import 'data/firestore/firestore_mantenimiento_repository.dart';
+import 'data/firestore/firestore_documento_repository.dart';
 
 import 'data/repositories/gastos_repository_coordinador.dart';
+import 'data/repositories/mantenimiento_repository_coordinador.dart';
+import 'data/repositories/documento_repository_coordinador.dart';
+import 'data/repositories/catalogo_repository.dart';
+import 'data/repositories/imagenes_repository.dart';
+import 'data/repositories/llamados_repository.dart';
 import 'data/repositories/vehiculos_repository_coordinador.dart';
 import 'data/repositories/soat_repository_coordinador.dart';
 
 import 'data/sqlite/sqlite_gasto_repository.dart';
 import 'data/sqlite/sqlite_vehiculo_repository.dart';
 import 'data/sqlite/sqlite_soat_repository.dart';
+import 'data/sqlite/sqlite_mantenimiento_repository.dart';
+import 'data/sqlite/sqlite_documento_repository.dart';
 
 import 'data/services/avisos.dart';
+import 'data/services/documento_archivo_service.dart';
+import 'data/services/nhtsa_service.dart';
+import 'data/services/wikipedia_service.dart';
 
 // Dominio: contratos y casos de uso.
 import 'domain/repositories/gastos_repository.dart';
 import 'domain/repositories/vehiculos_persistencia_repository.dart';
 import 'domain/repositories/soat_repository.dart';
+import 'domain/repositories/mantenimiento_repository.dart';
+import 'domain/repositories/documento_repository.dart';
+import 'domain/repositories/archivos_repository.dart';
+import 'domain/repositories/avisos_repository.dart';
 import 'domain/usecases/observar_vehiculos.dart';
 
 // Presentación.
@@ -72,6 +88,33 @@ Future<void> main() async {
     remoto: FirestoreSoatRepository(),
   );
 
+  // Repositorio coordinador de mantenimientos: Firestore + SQLite.
+  final MantenimientoRepository mantenimientoRepository =
+      MantenimientoRepositoryCoordinador(
+    firestore: FirestoreMantenimientoRepository(),
+    sqlite: SqliteMantenimientoRepository(),
+  );
+
+  // Repositorio coordinador de documentos: Firestore + SQLite.
+  // La base local se abre antes de runApp, como en la guía de clase.
+  final DocumentoRepository documentoRepository =
+      DocumentoRepositoryCoordinador(
+    firestore: FirestoreDocumentoRepository(),
+    sqlite: await SqliteDocumentoRepository.abrir(),
+  );
+
+  // Selección de PDF y fotos para adjuntar a los documentos.
+  final ArchivosRepository archivosRepository = DocumentoArchivoService();
+
+  // APIs externas: NHTSA (catálogo y llamados) y Wikipedia (foto del modelo).
+  final nhtsa = NhtsaService();
+  final catalogoRepository = CatalogoRepository(nhtsa);
+  final llamadosRepository = LlamadosRepository(nhtsa);
+  final imagenesRepository = ImagenesRepository(WikipediaService());
+
+  // Notificaciones locales (aviso del SOAT).
+  final AvisosRepository avisos = AvisosLocales();
+
   // Iniciar la aplicación con las dependencias compartidas.
   runApp(
     MainApp(
@@ -82,6 +125,13 @@ Future<void> main() async {
       gastosRepository: gastosRepository,
       vehiculosRepository: vehiculosRepository,
       soatRepository: soatRepository,
+      mantenimientoRepository: mantenimientoRepository,
+      documentoRepository: documentoRepository,
+      archivosRepository: archivosRepository,
+      catalogoRepository: catalogoRepository,
+      llamadosRepository: llamadosRepository,
+      imagenesRepository: imagenesRepository,
+      avisos: avisos,
     ),
   );
 }
@@ -101,6 +151,13 @@ class MainApp extends StatelessWidget {
     required this.gastosRepository,
     required this.vehiculosRepository,
     required this.soatRepository,
+    required this.mantenimientoRepository,
+    required this.documentoRepository,
+    required this.archivosRepository,
+    required this.catalogoRepository,
+    required this.llamadosRepository,
+    required this.imagenesRepository,
+    required this.avisos,
   });
 
   final CuentaViewModel cuenta;
@@ -108,6 +165,13 @@ class MainApp extends StatelessWidget {
   final GastosRepository gastosRepository;
   final VehiculosPersistenciaRepository vehiculosRepository;
   final SoatRepository soatRepository;
+  final MantenimientoRepository mantenimientoRepository;
+  final DocumentoRepository documentoRepository;
+  final ArchivosRepository archivosRepository;
+  final CatalogoRepository catalogoRepository;
+  final LlamadosRepository llamadosRepository;
+  final ImagenesRepository imagenesRepository;
+  final AvisosRepository avisos;
 
   // Cambiar y conservar el tema seleccionado.
   void _cambiarTema(bool temaOscuro) {
@@ -253,6 +317,13 @@ class MainApp extends StatelessWidget {
                 gastosRepository: gastosRepository,
                 vehiculosRepository: vehiculosRepository,
                 soatRepository: soatRepository,
+                mantenimientoRepository: mantenimientoRepository,
+                documentoRepository: documentoRepository,
+                archivosRepository: archivosRepository,
+                catalogoRepository: catalogoRepository,
+                llamadosRepository: llamadosRepository,
+                imagenesRepository: imagenesRepository,
+                avisos: avisos,
                 temaOscuro: themeMode == ThemeMode.dark,
                 onCambiarTema: _cambiarTema,
                 nombreUsuario: usuario.nombre,
