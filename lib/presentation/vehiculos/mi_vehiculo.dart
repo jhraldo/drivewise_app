@@ -432,6 +432,7 @@ class _MiVehiculoPageState extends State<MiVehiculoPage> {
                         builder: (context) => MantenimientoPage(
                           repositorio: widget.mantenimientoRepository,
                           vehiculoId: vehiculo.id,
+                          tipo: vehiculo.tipo,
                           marca: vehiculo.marca,
                           modelo: vehiculo.modelo,
                           placa: vehiculo.placa,
