@@ -8,6 +8,7 @@ class MantenimientoPage extends StatefulWidget {
     super.key,
     required this.repositorio,
     required this.vehiculoId,
+    required this.tipo,
     required this.marca,
     required this.modelo,
     required this.placa,
@@ -18,6 +19,8 @@ class MantenimientoPage extends StatefulWidget {
   // Contrato del dominio: la implementación concreta la crea main.dart.
   final MantenimientoRepository repositorio;
   final String vehiculoId;
+  // 'Automóvil' o 'Motocicleta': define el ícono del encabezado.
+  final String tipo;
   final String marca;
   final String modelo;
   final String placa;
@@ -324,7 +327,9 @@ class _MantenimientoPageState extends State<MantenimientoPage> {
               child: Row(
                 children: [
                   Icon(
-                    Icons.two_wheeler,
+                    widget.tipo == 'Motocicleta'
+                        ? Icons.two_wheeler
+                        : Icons.directions_car_rounded,
                     size: 56,
                     color: colors.primary,
                   ),
