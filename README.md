@@ -4,9 +4,36 @@
 
 DriveWise es una aplicación móvil desarrollada con Flutter que permite a los usuarios gestionar y consultar la información relacionada con sus vehículos desde un solo lugar.
 
-El proyecto busca facilitar el control de los vehículos mediante el registro de gastos, combustible, mantenimientos y documentos, así como la consulta de información, el seguimiento de fechas importantes y la generación de recordatorios.
+El proyecto busca facilitar el control de los vehículos mediante el registro de gastos, mantenimientos y documentos, así como la consulta de información, el seguimiento de fechas importantes y la generación de recordatorios.
 
 La aplicación integra servicios en la nube y almacenamiento local para ofrecer persistencia de la información y permitir el acceso a los datos cuando no se dispone de conexión a internet, de acuerdo con las funcionalidades implementadas.
+
+## Capturas de pantalla
+
+Capturas tomadas de la aplicación en un emulador Android, con datos de prueba. Los mockups de diseño están en [docs/mockup/](docs/mockup/).
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/capturas/login.png" alt="Inicio de sesión" width="220"><br><b>Inicio de sesión</b><br>Registro, ingreso y recuperación de contraseña con Firebase.</td>
+    <td align="center" width="33%"><img src="docs/capturas/inicio.png" alt="Inicio con la lista de vehículos" width="220"><br><b>Inicio</b><br>Vehículos registrados, cambio de tema y cierre de sesión.</td>
+    <td align="center" width="33%"><img src="docs/capturas/mi_vehiculo.png" alt="Mi vehículo" width="220"><br><b>Mi vehículo</b><br>Datos del vehículo, foto del modelo (Wikipedia) y accesos.</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/capturas/mantenimiento.png" alt="Mantenimiento" width="220"><br><b>Mantenimiento</b><br>Resumen, próximos e historial; se guarda primero en el teléfono.</td>
+    <td align="center"><img src="docs/capturas/documento_registro.png" alt="Registrar documento" width="220"><br><b>Registrar documento</b><br>Número, fechas y soporte en PDF, galería o cámara.</td>
+    <td align="center"><img src="docs/capturas/documentos.png" alt="Documentos del vehículo" width="220"><br><b>Documentos</b><br>Estado de vigencia y archivo adjunto para ver en la app.</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/capturas/gastos.png" alt="Gastos" width="220"><br><b>Gastos</b><br>Historial por categoría y total gastado.</td>
+    <td align="center"><img src="docs/capturas/soat.png" alt="Detalle del SOAT" width="220"><br><b>Detalle del SOAT</b><br>Fechas, aseguradora, póliza y recordatorio 30 días antes.</td>
+    <td align="center"><img src="docs/capturas/recordatorios.png" alt="Recordatorios" width="220"><br><b>Recordatorios</b><br>Estado del SOAT y próximos vencimientos.</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/capturas/sin_conexion.png" alt="Aviso de sin conexión" width="220"><br><b>Sin conexión</b><br>En modo avión se muestran los datos guardados en el teléfono.</td>
+    <td align="center"><img src="docs/capturas/tema_oscuro.png" alt="Tema oscuro" width="220"><br><b>Tema oscuro</b><br>La preferencia se conserva al volver a abrir la app.</td>
+    <td></td>
+  </tr>
+</table>
 
 ## Equipo de desarrollo
 
@@ -102,11 +129,19 @@ DriveWise reúne diferentes herramientas para la gestión del vehículo:
 - Consulta del historial de mantenimiento.
 - Seguimiento de actividades relacionadas con el vehículo.
 
-### Gastos y combustible
+### Gastos
 - Registro y consulta de gastos.
 - Visualización de los gastos acumulados.
 - Organización de la información económica relacionada con el vehículo.
-- Gestión de la información de combustible contemplada en el proyecto.
+- El tipo de combustible se guarda como dato del vehículo.
+
+### Recortado del alcance
+Estas funciones solo se diseñaron como mockup y quedaron fuera de la demo, para priorizar la persistencia en la nube y en el teléfono, el funcionamiento sin conexión y la arquitectura por capas:
+
+- Registro e historial de cargas de combustible (RF-07).
+- Pantalla de perfil del usuario (RF-13).
+
+El detalle está en la sección 7 del [documento de definición](docs/definicion.md).
 
 ### Documentos
 - Registro y consulta de documentos del vehículo.
@@ -132,6 +167,7 @@ drivewise_app/
 │
 ├── docs/
 │   ├── definicion.md
+│   ├── capturas/
 │   ├── mockup/
 │   └── presentacion/
 │
@@ -177,8 +213,20 @@ La estructura puede ampliarse a medida que se incorporen nuevos componentes y fu
 
 Para ejecutar el proyecto se requiere:
 
-- Flutter instalado y configurado.
-- Dart incluido con Flutter.
+| Herramienta | Versión con la que se desarrolló y probó |
+|---|---|
+| Flutter | **3.47.8** (canal stable) |
+| Dart | **3.13.7** (incluido con Flutter) |
+| SDK de Dart declarado en `pubspec.yaml` | `^3.12.2` |
+
+Para comprobar las versiones instaladas:
+
+```bash
+flutter --version
+```
+
+Además:
+
 - Android Studio o un entorno compatible para ejecutar la aplicación.
 - Un dispositivo físico o emulador.
 - Configuración de un proyecto Firebase compatible con la aplicación.
